@@ -56,6 +56,53 @@ tags: [tertulia]
 - <lo que quedó sin resolver>
 """
 
+# Reflexión 1:1: no hay posturas ni fricción entre participantes, sino patrones y reformulaciones.
+_SYNTHESIS_PROMPT_REFLEXION = """\
+Sintetiza la siguiente conversación de reflexión personal entre Josem y su analista. \
+Sé fiel a lo que se dijo: no añadas diagnósticos ni conclusiones clínicas que no \
+aparezcan en la transcripción, y atribuye cada cosa a quien la dijo. El objetivo es \
+que Josem pueda releer esto y ver sus patrones y las reformulaciones que le sirvieron.
+
+Canal: {title}
+Modo: {mode}
+Participantes: {participants}
+Fecha: {date}
+
+TRANSCRIPCIÓN COMPLETA:
+{transcript}
+
+Genera exactamente la siguiente plantilla en markdown, sin añadir texto antes ni \
+después y sin envolverla en un bloque de código:
+
+---
+title: {title}
+date: {date}
+type: reflexion-sintesis
+mode: {mode}
+participants: [{participants}]
+tags: [reflexion]
+---
+
+# <Tema central de la conversación>
+
+## Qué se planteó
+<situaciones y emociones que Josem trajo, 2–4 frases>
+
+## Distorsiones identificadas
+- **<distorsión>**: <el pensamiento concreto que la ilustra>
+
+## Patrones y su frecuencia
+- <patrón, cuántas veces aparece en esta conversación y en qué contextos>
+
+## Reformulaciones útiles
+- <reformulación más equilibrada> — <cómo la acogió Josem: aceptada, ajustada o rechazada>
+
+## Hilos abiertos
+- <preguntas o temas que conviene retomar>
+"""
+
+_TEMPLATES = {"reflexion": _SYNTHESIS_PROMPT_REFLEXION}
+
 
 async def run_synthesis(channel_id: int) -> AsyncGenerator[str, None]:
     channel = await get_channel(channel_id)
@@ -98,7 +145,7 @@ async def run_synthesis(channel_id: int) -> AsyncGenerator[str, None]:
         or "- <posición de cada participante, 1–2 frases>"
     )
 
-    user_prompt = _SYNTHESIS_PROMPT.format(
+    user_prompt = _TEMPLATES.get(channel["mode"], _SYNTHESIS_PROMPT).format(
         title=channel["title"] or "Sin título",
         mode=channel["mode"],
         participants=", ".join(participant_names)
