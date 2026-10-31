@@ -77,3 +77,44 @@ def test_empty_messages_returns_placeholder_block():
     _, msgs = build_context(_profile(), _channel(), [], {})
     assert msgs[0]["role"] == "user"
     assert _texts(msgs[0]) == ["(La conversación acaba de comenzar.)"]
+
+
+# --- modo reflexion ---
+
+
+def test_tertuliano_reflexion_uses_andamio_reflexion():
+    from backend.services.andamio import ANDAMIO_REFLEXION
+
+    system, _ = build_context(_profile(), _channel("reflexion"), [], {})
+    assert system == ANDAMIO_REFLEXION + "\n\n" + "Eres Sócrates."
+
+
+def test_reflexion_does_not_use_other_andamios():
+    from backend.services.andamio import ANDAMIO_CRITICA, ANDAMIO_DEBATE
+
+    system, _ = build_context(_profile(), _channel("reflexion"), [], {})
+    assert ANDAMIO_DEBATE not in system
+    assert ANDAMIO_CRITICA not in system
+
+
+def test_andamio_reflexion_contains_crisis_clause():
+    from backend.services.andamio import ANDAMIO_REFLEXION
+
+    assert "autolesión" in ANDAMIO_REFLEXION
+    assert "024" in ANDAMIO_REFLEXION
+
+
+def test_facilitador_reflexion_no_andamio():
+    system, _ = build_context(
+        _profile("facilitador", "Eres RUIZ."), _channel("reflexion"), [], {}
+    )
+    assert system == "Eres RUIZ."
+
+
+def test_debate_and_critica_system_unchanged():
+    from backend.services.andamio import ANDAMIO_CRITICA, ANDAMIO_DEBATE
+
+    debate, _ = build_context(_profile(), _channel("debate"), [], {})
+    critica, _ = build_context(_profile(), _channel("critica"), [], {})
+    assert debate == ANDAMIO_DEBATE + "\n\n" + "Eres Sócrates."
+    assert critica == ANDAMIO_CRITICA + "\n\n" + "Eres Sócrates."

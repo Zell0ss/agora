@@ -306,3 +306,79 @@ async def test_run_turn_mention_filters_to_one_speaker():
     start_events = [e for e in events if e["type"] == "start"]
     assert len(start_events) == 1
     assert start_events[0]["profile_name"] == "Sócrates"
+
+
+# --- modo reflexion ---
+
+REFLEXION_CHANNEL = {"id": 2, "mode": "reflexion", "title": "R", "incognito": False}
+SECOND_PROFILE = {**MOCK_ROSTER[0], "id": 2, "name": "Platón", "speaking_order": 1}
+
+
+async def _run_reflexion(roster, human="Me siento un fracaso", save_human=True):
+    from contextlib import ExitStack
+
+    from backend.services.orchestrator import run_turn
+
+    systems: list[str] = []
+
+    async def capturing_stream(system, messages, model, temperature):
+        systems.append(system)
+        async for item in _mock_stream_turn(system, messages, model, temperature):
+            yield item
+
+    insert = AsyncMock(return_value=1)
+    base = "backend.services.orchestrator."
+    with ExitStack() as stack:
+        stack.enter_context(patch(base + "maybe_compress", AsyncMock()))
+        stack.enter_context(patch(base + "insert_message", insert))
+        stack.enter_context(patch(base + "get_channel", AsyncMock(return_value=REFLEXION_CHANNEL)))
+        stack.enter_context(patch(base + "get_active_roster", AsyncMock(return_value=roster)))
+        stack.enter_context(patch(base + "get_latest_summary", AsyncMock(return_value=None)))
+        stack.enter_context(patch(base + "get_context_messages", AsyncMock(return_value=[])))
+        stack.enter_context(patch(base + "stream_turn", capturing_stream))
+        stack.enter_context(patch(base + "get_total_cost_usd", AsyncMock(return_value=Decimal("0"))))
+        chunks = [c async for c in run_turn(2, human, save_human=save_human)]
+
+    events = [json.loads(c.removeprefix("data: ").strip()) for c in chunks if c.startswith("data:")]
+    persona_inserts = [c for c in insert.call_args_list if c.kwargs["role"] == "persona"]
+    return events, systems, persona_inserts
+
+
+@pytest.mark.asyncio
+async def test_reflexion_turn_yields_exactly_one_persona_reply_with_reflexion_andamio():
+    from backend.services.andamio import ANDAMIO_REFLEXION
+
+    events, systems, persona_inserts = await _run_reflexion(MOCK_ROSTER)
+    assert [e["type"] for e in events].count("start") == 1
+    assert len(persona_inserts) == 1
+    assert systems[0].startswith(ANDAMIO_REFLEXION)
+
+
+@pytest.mark.asyncio
+async def test_reflexion_mention_with_single_profile_still_one_reply():
+    events, _, persona_inserts = await _run_reflexion(MOCK_ROSTER, human="@Sócrates ¿y ahora?")
+    assert [e["type"] for e in events].count("start") == 1
+    assert len(persona_inserts) == 1
+
+
+@pytest.mark.asyncio
+async def test_reflexion_unknown_mention_still_one_reply():
+    events, _, persona_inserts = await _run_reflexion(MOCK_ROSTER, human="@Nadie hola")
+    assert [e["type"] for e in events].count("start") == 1
+    assert len(persona_inserts) == 1
+
+
+@pytest.mark.asyncio
+async def test_reflexion_otra_ronda_one_reply_and_no_new_human_message():
+    events, _, persona_inserts = await _run_reflexion(MOCK_ROSTER, save_human=False)
+    assert [e["type"] for e in events].count("start") == 1
+    assert len(persona_inserts) == 1
+
+
+@pytest.mark.asyncio
+async def test_reflexion_turn_with_two_active_profiles_errors_without_calling_llm():
+    events, systems, persona_inserts = await _run_reflexion([MOCK_ROSTER[0], SECOND_PROFILE])
+    assert [e["type"] for e in events] == ["error"]
+    assert "reflexion" in events[0]["message"].lower()
+    assert systems == []
+    assert persona_inserts == []
