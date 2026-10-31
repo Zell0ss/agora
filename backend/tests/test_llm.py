@@ -16,6 +16,8 @@ async def test_stream_turn_yields_tokens_then_usage():
     mock_final = MagicMock()
     mock_final.usage.input_tokens = 10
     mock_final.usage.output_tokens = 5
+    mock_final.usage.cache_creation_input_tokens = 0
+    mock_final.usage.cache_read_input_tokens = 0
 
     mock_ctx = MagicMock()
     mock_ctx.__aenter__ = AsyncMock(return_value=mock_ctx)
@@ -50,6 +52,8 @@ async def test_stream_turn_cost_zero_for_unknown_model():
     mock_final = MagicMock()
     mock_final.usage.input_tokens = 5
     mock_final.usage.output_tokens = 3
+    mock_final.usage.cache_creation_input_tokens = 0
+    mock_final.usage.cache_read_input_tokens = 0
 
     mock_ctx = MagicMock()
     mock_ctx.__aenter__ = AsyncMock(return_value=mock_ctx)

@@ -15,6 +15,10 @@ def _channel(mode: str = "debate") -> dict:
     return {"id": 1, "mode": mode}
 
 
+def _texts(msg: dict) -> list[str]:
+    return [b["text"] for b in msg["content"]]
+
+
 def test_tertuliano_debate_includes_andamio():
     system, msgs = build_context(_profile(), _channel("debate"), [], {})
     assert "tertulia" in system
@@ -40,13 +44,13 @@ def test_tertuliano_critica_includes_andamio_critica():
 def test_transcript_labels_human_as_josem():
     messages = [{"role": "human", "profile_id": None, "content": "¿SaaS?"}]
     _, msgs = build_context(_profile(), _channel(), messages, {})
-    assert "Josem: ¿SaaS?" in msgs[0]["content"]
+    assert "Josem: ¿SaaS?" in _texts(msgs[0])
 
 
 def test_transcript_labels_persona_by_name():
     messages = [{"role": "persona", "profile_id": 1, "content": "Buena pregunta"}]
     _, msgs = build_context(_profile(), _channel(), messages, {1: "Sócrates"})
-    assert "Sócrates: Buena pregunta" in msgs[0]["content"]
+    assert "Sócrates: Buena pregunta" in _texts(msgs[0])
 
 
 def test_transcript_skips_system_role():
@@ -55,19 +59,21 @@ def test_transcript_skips_system_role():
         {"role": "human", "profile_id": None, "content": "Hola"},
     ]
     _, msgs = build_context(_profile(), _channel(), messages, {})
-    assert "Ignorar" not in msgs[0]["content"]
-    assert "Josem: Hola" in msgs[0]["content"]
+    assert "Ignorar" not in " ".join(_texts(msgs[0]))
+    assert "Josem: Hola" in _texts(msgs[0])
 
 
 def test_summary_prepended_to_transcript():
     summary = {"content": "Resumen anterior aquí."}
     messages = [{"role": "human", "profile_id": None, "content": "¿Y ahora?"}]
     _, msgs = build_context(_profile(), _channel(), messages, {}, summary=summary)
-    content = msgs[0]["content"]
-    assert content.index("Resumen anterior aquí.") < content.index("Josem:")
+    texts = _texts(msgs[0])
+    summary_idx = next(i for i, t in enumerate(texts) if "Resumen anterior aquí." in t)
+    josem_idx = next(i for i, t in enumerate(texts) if t.startswith("Josem:"))
+    assert summary_idx < josem_idx
 
 
-def test_empty_messages_returns_empty_transcript():
+def test_empty_messages_returns_placeholder_block():
     _, msgs = build_context(_profile(), _channel(), [], {})
     assert msgs[0]["role"] == "user"
-    assert msgs[0]["content"] == ""
+    assert _texts(msgs[0]) == ["(La conversación acaba de comenzar.)"]

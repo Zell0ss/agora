@@ -51,7 +51,7 @@ async def test_maybe_compress_compresses_when_at_threshold():
             AsyncMock(return_value=mock_chunk),
         ),
         patch(
-            "backend.services.compressor._summarize",
+            "backend.services.compressor._update_acta",
             AsyncMock(return_value="Resumen del debate."),
         ),
         patch(

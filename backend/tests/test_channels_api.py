@@ -10,6 +10,7 @@ MOCK_CHANNEL = {
     "title": "Debate SaaS",
     "mode": "debate",
     "incognito": False,
+    "base_text": None,
     "created_at": datetime(2026, 6, 6, 10, 0, 0),
     "updated_at": datetime(2026, 6, 6, 10, 0, 0),
 }
