@@ -7,12 +7,12 @@ frontend 26/26. Commits subidos a `origin/main` hasta `bc76328`.
 
 ## Siguiente paso
 1. Probar Reflexión en producción (:5151) con uso real: 2–3 turnos con el Analista TCC y una síntesis.
-2. Registrar las decisiones en `docs-disenio/agora-disenio-decisiones.md` (aún sin D<n>): modo
-   `reflexion` al mismo nivel que debate/critica; roster de exactamente un tertuliano sin facilitadores,
-   validado al añadir, reactivar, cambiar de modo y al lanzar turno; plantilla de síntesis propia.
+2. (hecho) Decisiones registradas como D15–D18 en `docs-disenio/agora-disenio-decisiones.md`.
 3. Decidir si `scripts/rx.sh` (despliegue, ya usado) se commitea o se borra; sigue sin versionar.
 
 ## Gotchas
+- `docs-disenio/` está en `.gitignore`: D15–D18 y los cambios de §5/§6 existen solo en disco, sin
+  versionar ni respaldar por git.
 - **Solo hay una BD (`tertulia_db`)**: `.env` y el servicio apuntan a la misma, no hay BD de desarrollo.
   Para pruebas aisladas se creó `tertulia_dev` (sigue existiendo; `DROP` opcional). Con
   `DB_NAME=tertulia_dev` en el entorno se sobrescribe el `.env`.
