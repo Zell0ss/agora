@@ -2,6 +2,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
 
 from backend.db.queries.messages import get_channel_messages
+from backend.db.queries.profiles import get_profile
 from backend.db.queries.channels import (
     add_to_roster,
     count_active_roster,
@@ -27,6 +28,20 @@ from backend.schemas.models import (
 )
 
 router = APIRouter(prefix="/channels", tags=["channels"])
+
+_MSG_REFLEXION_NO_FACILITADOR = (
+    "Un canal reflexion no admite facilitadores: solo un tertuliano"
+)
+_MSG_REFLEXION_ONE_PROFILE = "Un canal reflexion admite un único perfil en el roster"
+
+
+def _reflexion_roster_error(roster: list[dict]) -> str | None:
+    """Mensaje de error si el roster activo no vale para un canal reflexion."""
+    if any(p["tipo"] == "facilitador" for p in roster):
+        return _MSG_REFLEXION_NO_FACILITADOR
+    if len(roster) > 1:
+        return _MSG_REFLEXION_ONE_PROFILE
+    return None
 
 
 @router.get("", response_model=list[ChannelOut])
@@ -59,6 +74,10 @@ async def patch_channel(channel_id: int, body: ChannelPatch):
     if not channel:
         raise HTTPException(status_code=404, detail=f"Channel {channel_id} not found")
     fields = body.model_dump(exclude_none=True)
+    if fields.get("mode") == "reflexion" and channel["mode"] != "reflexion":
+        error = _reflexion_roster_error(await get_full_roster(channel_id))
+        if error:
+            raise HTTPException(status_code=400, detail=error)
     if "base_text" in fields:
         await delete_synthesis_cache(channel_id)
     await update_channel(channel_id, fields)
@@ -96,6 +115,16 @@ async def add_profile_to_channel(channel_id: int, body: RosterAddIn):
     if not channel:
         raise HTTPException(status_code=404, detail=f"Channel {channel_id} not found")
     active_count = await count_active_roster(channel_id)
+    if channel["mode"] == "reflexion":
+        profile = await get_profile(body.profile_id)
+        if not profile:
+            raise HTTPException(
+                status_code=404, detail=f"Profile {body.profile_id} not found"
+            )
+        if profile["tipo"] == "facilitador":
+            raise HTTPException(status_code=400, detail=_MSG_REFLEXION_NO_FACILITADOR)
+        if active_count >= 1:
+            raise HTTPException(status_code=400, detail=_MSG_REFLEXION_ONE_PROFILE)
     if active_count >= 3:
         raise HTTPException(
             status_code=400, detail="Channel already has 3 active profiles (maximum)"
@@ -133,5 +162,15 @@ async def patch_roster_entry(channel_id: int, profile_id: int, body: RosterPatch
             status_code=404, detail=f"Profile {profile_id} not in channel {channel_id}"
         )
     fields = body.model_dump(exclude_none=True)
+    # Reactivar un perfil no puede saltarse la regla de un único perfil activo.
+    if (
+        channel["mode"] == "reflexion"
+        and fields.get("active") is True
+        and not entry["active"]
+    ):
+        if entry["tipo"] == "facilitador":
+            raise HTTPException(status_code=400, detail=_MSG_REFLEXION_NO_FACILITADOR)
+        if await count_active_roster(channel_id) >= 1:
+            raise HTTPException(status_code=400, detail=_MSG_REFLEXION_ONE_PROFILE)
     await update_roster_entry(channel_id, profile_id, fields)
     return await get_roster_entry(channel_id, profile_id)

@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import Icon, { Ico } from '../ui/Icon'
 import AvatarStack from '../ui/AvatarStack'
+import { modeLabel } from '../../modes'
 import { useChannelStore } from '../../store/useChannelStore'
 import { useThreadStore } from '../../store/useThreadStore'
 
@@ -26,7 +27,7 @@ export default function ChatHeader({ onExport, onSynthesize, onBack }) {
       {costLabel && <span className="t-cost">{costLabel}</span>}
 
       <div className="t-head-row-meta">
-        <span className="t-badge is-mode">{channel.mode === 'debate' ? 'Debate' : 'Crítica'}</span>
+        <span className="t-badge is-mode">{modeLabel(channel.mode)}</span>
         <div className="t-head-roster">
           <AvatarStack
             profiles={roster}

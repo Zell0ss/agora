@@ -49,7 +49,7 @@ class ProfilePatch(BaseModel):
 
 class ChannelIn(BaseModel):
     title: str
-    mode: Literal["debate", "critica"] = "debate"
+    mode: Literal["debate", "critica", "reflexion"] = "debate"
     incognito: bool = False
     base_text: str | None = None
 
@@ -66,7 +66,7 @@ class ChannelOut(BaseModel):
 
 class ChannelPatch(BaseModel):
     title: str | None = None
-    mode: Literal["debate", "critica"] | None = None
+    mode: Literal["debate", "critica", "reflexion"] | None = None
     incognito: bool | None = None
     base_text: str | None = None
 

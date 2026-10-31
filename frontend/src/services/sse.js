@@ -30,7 +30,7 @@ async function consumeStream(body, onEvent) {
   }
 }
 
-function dispatchEvent(evt, { onStart, onToken, onDone, onComplete }) {
+function dispatchEvent(evt, { onStart, onToken, onDone, onComplete, onError }) {
   switch (evt.type) {
     case 'start':
       onStart(evt.profile_id, evt.profile_name)
@@ -47,6 +47,9 @@ function dispatchEvent(evt, { onStart, onToken, onDone, onComplete }) {
       break
     case 'TURN_COMPLETE':
       onComplete(evt.total_cost_usd)
+      break
+    case 'error':
+      onError?.(evt.message)
       break
   }
 }

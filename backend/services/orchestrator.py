@@ -39,9 +39,21 @@ async def run_turn(
     channel = await get_channel(channel_id)
     await maybe_compress(channel_id, mode=channel["mode"] if channel else "debate")
 
+    roster = await get_active_roster(channel_id)
+
+    # reflexion es 1:1: con otro roster no se guarda el mensaje ni se llama al LLM.
+    if channel and channel["mode"] == "reflexion" and len(roster) != 1:
+        logger.warning(
+            "reflexion: roster inválido channel_id={} activos={}",
+            channel_id,
+            len(roster),
+        )
+        msg = "Un canal reflexion necesita exactamente un tertuliano activo"
+        yield f"data: {json.dumps({'type': 'error', 'message': msg}, ensure_ascii=False)}\n\n"
+        return
+
     if save_human:
         await insert_message(channel_id=channel_id, role="human", content=human_content)
-    roster = await get_active_roster(channel_id)
     profile_names: dict[int, str] = {p["id"]: p["name"] for p in roster}
 
     if not roster:

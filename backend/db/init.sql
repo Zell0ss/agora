@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS profiles (
 CREATE TABLE IF NOT EXISTS channels (
   id          INT AUTO_INCREMENT PRIMARY KEY,
   title       VARCHAR(160) NOT NULL,
-  mode        ENUM('debate','critica') NOT NULL DEFAULT 'debate',
+  mode        ENUM('debate','critica','reflexion') NOT NULL DEFAULT 'debate',
   incognito   BOOLEAN      NOT NULL DEFAULT FALSE,
   base_text   MEDIUMTEXT   NULL,
   created_at  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,

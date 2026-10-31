@@ -23,6 +23,12 @@ _SYSTEM = (
     "Solo el acta, sin preámbulos ni comentarios fuera del acta."
 )
 
+_SYSTEM_REFLEXION = (
+    "Eres el actualizador del acta de un espacio de reflexión personal uno a uno. "
+    "Tu tarea es devolver el acta completa y actualizada en markdown. "
+    "Solo el acta, sin preámbulos ni comentarios fuera del acta."
+)
+
 _INSTRUCTIONS = """\
 Actualiza el siguiente acta de tertulia incorporando los mensajes nuevos.
 
@@ -34,6 +40,25 @@ las modifiquen, las resuelvan o las vuelvan irrelevantes.
 - El acta no debe superar aproximadamente {max_tokens} tokens. Si hay que condensar, \
 hazlo primero en "Temas cerrados" y "Datos y referencias clave". \
 Nunca recortes "Posiciones por hablante" ni "Desacuerdos abiertos".
+- Redacta el acta en español.
+"""
+
+# Reglas propias de reflexion: el acta hace de memoria de patrones del canal (D4 del encargo),
+# así que "Patrones recurrentes" acumula y nunca se poda por no aparecer en mensajes nuevos.
+_INSTRUCTIONS_REFLEXION = """\
+Actualiza el siguiente acta de una conversación de reflexión personal incorporando \
+los mensajes nuevos.
+
+INSTRUCCIONES:
+- Conserva TODAS las entradas del acta anterior salvo que los mensajes nuevos \
+las modifiquen, las resuelvan o las vuelvan irrelevantes.
+- Devuelve el acta completa actualizada (no un delta, no un resumen del chunk).
+- En "Patrones recurrentes" acumula la frecuencia aproximada y los contextos de \
+aparición; no elimines un patrón solo porque no salga en los mensajes nuevos.
+- Atribuye cada situación, distorsión o reformulación a quien la planteó.
+- El acta no debe superar aproximadamente {max_tokens} tokens. Si hay que condensar, \
+hazlo primero en "Situaciones y emociones planteadas" y "Hilos abiertos para retomar". \
+Nunca recortes "Distorsiones identificadas" ni "Patrones recurrentes".
 - Redacta el acta en español.
 """
 
@@ -79,6 +104,32 @@ Formato del acta (modo critica):
 """
 
 
+_FORMAT_REFLEXION = """\
+Formato del acta (modo reflexion):
+
+## Situaciones y emociones planteadas
+- (situación y emoción que planteó el usuario, con fecha o momento si se conoce)
+
+## Distorsiones identificadas
+- (distorsión cognitiva nombrada y el pensamiento concreto que la ilustra)
+
+## Patrones recurrentes
+- (patrón, frecuencia aproximada y contextos en los que aparece)
+
+## Reformulaciones y su acogida
+- (reformulación propuesta y si el usuario la aceptó, la ajustó o la rechazó)
+
+## Hilos abiertos para retomar
+- (preguntas o temas que quedaron pendientes)
+"""
+
+_MODES = {
+    "debate": (_INSTRUCTIONS, _FORMAT_DEBATE, _SYSTEM),
+    "critica": (_INSTRUCTIONS, _FORMAT_CRITICA, _SYSTEM),
+    "reflexion": (_INSTRUCTIONS_REFLEXION, _FORMAT_REFLEXION, _SYSTEM_REFLEXION),
+}
+
+
 def _build_user_message(
     previous_acta: str | None,
     chunk: list[dict],
@@ -91,8 +142,9 @@ def _build_user_message(
     ]
     mensajes_nuevos = "\n".join(lines)
 
-    fmt = _FORMAT_CRITICA if mode == "critica" else _FORMAT_DEBATE
-    instructions = _INSTRUCTIONS.format(max_tokens=ACTA_MAX_TOKENS)
+    # Modo desconocido → formato de debate, como antes de existir reflexion.
+    instructions_tpl, fmt, _ = _MODES.get(mode, _MODES["debate"])
+    instructions = instructions_tpl.format(max_tokens=ACTA_MAX_TOKENS)
 
     if previous_acta:
         acta_block = f"<acta_anterior>\n{previous_acta}\n</acta_anterior>"
@@ -113,11 +165,12 @@ async def _update_acta(
     mode: str,
 ) -> str:
     user_msg = _build_user_message(previous_acta, chunk, mode)
+    system = _MODES.get(mode, _MODES["debate"])[2]
     response = await _client.messages.create(
         model=_HAIKU,
         max_tokens=_ACTA_GEN_TOKENS,
         temperature=0.2,
-        system=_SYSTEM,
+        system=system,
         messages=[{"role": "user", "content": user_msg}],
     )
     return response.content[0].text

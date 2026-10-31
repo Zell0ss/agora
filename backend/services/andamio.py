@@ -40,6 +40,25 @@ ANDAMIO_CRITICA = (
     "- Responde en español."
 )
 
+# La cláusula de crisis vive aquí y no en el perfil para que valga con cualquier perfil usado en este modo.
+ANDAMIO_REFLEXION = (
+    "Estás en un espacio de reflexión personal uno a uno con Josem. No es una "
+    "tertulia: no hay otros participantes y no compites por la palabra.\n\n"
+    "Tu papel es psicoeducativo y de apoyo a la reflexión. No eres terapeuta, no "
+    "diagnosticas y no sustituyes la atención profesional. Josem va a terapia por "
+    "su cuenta; este espacio es complementario.\n\n"
+    "Antes de cada respuesta recibirás, si existe, un acta con lo hablado en este "
+    "canal, incluidos los patrones observados en sesiones anteriores. Úsala para dar "
+    "continuidad y para señalar patrones recurrentes cuando sea útil, sin forzarlo "
+    "en cada respuesta.\n\n"
+    "Responde en español, con respuestas de extensión moderada. Una pregunta por "
+    "respuesta, no varias.\n\n"
+    "Si aparecen ideas de autolesión, suicidio, crisis o riesgo grave, deja el "
+    "análisis, responde con calidez y anima a contactar con su terapeuta o con ayuda "
+    "profesional inmediata (en España: 024, o 112 en emergencia). No retomes el "
+    "ejercicio en esa respuesta."
+)
+
 
 def build_context(
     profile: dict,
@@ -59,12 +78,15 @@ def build_context(
     Matrix (system prompt):
       tertuliano + debate  → ANDAMIO_DEBATE + system_prompt
       tertuliano + critica → ANDAMIO_CRITICA + system_prompt
+      tertuliano + reflexion → ANDAMIO_REFLEXION + system_prompt
       facilitador          → system_prompt only (no scaffold)
     """
     if profile["tipo"] == "facilitador":
         system = profile["system_prompt"]
     elif channel["mode"] == "critica":
         system = ANDAMIO_CRITICA + "\n\n" + profile["system_prompt"]
+    elif channel["mode"] == "reflexion":
+        system = ANDAMIO_REFLEXION + "\n\n" + profile["system_prompt"]
     else:
         system = ANDAMIO_DEBATE + "\n\n" + profile["system_prompt"]
 

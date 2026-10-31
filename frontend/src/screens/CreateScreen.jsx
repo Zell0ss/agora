@@ -29,8 +29,14 @@ export default function CreateScreen() {
     getProfiles().then((ps) => setProfiles(ps.filter((p) => !p.archived)))
   }, [])
 
+  const isReflexion = mode === 'reflexion'
+  const maxPick = isReflexion ? 1 : 3
+  // reflexion es 1:1 con un tertuliano: los facilitadores no se ofrecen
+  const visibleProfiles = isReflexion ? profiles.filter((p) => p.tipo !== 'facilitador') : profiles
+
   const toggle = (id) => {
     setSelected((prev) => {
+      if (isReflexion) return prev.has(id) ? new Set() : new Set([id])
       const next = new Set(prev)
       if (next.has(id)) next.delete(id)
       else if (next.size < 3) next.add(id)
@@ -38,7 +44,17 @@ export default function CreateScreen() {
     })
   }
 
-  const full = selected.size >= 3
+  // Al entrar en reflexion se conserva el primer tertuliano elegido (orden de clic) y se descarta el resto.
+  const changeMode = (next) => {
+    if (next === 'reflexion') {
+      const tertulianos = new Map(profiles.filter((p) => p.tipo !== 'facilitador').map((p) => [p.id, p]))
+      const first = [...selected].find((id) => tertulianos.has(id))
+      setSelected(first === undefined ? new Set() : new Set([first]))
+    }
+    setMode(next)
+  }
+
+  const full = selected.size >= maxPick
 
   const handleCreate = async () => {
     if (selected.size === 0 || saving) return
@@ -47,7 +63,7 @@ export default function CreateScreen() {
       const channel = await createChannel({
         title: title || 'Sin título',
         mode,
-        base_text: baseText.trim() || null,
+        base_text: mode === 'critica' ? baseText.trim() || null : null,
       })
       let order = 0
       for (const profileId of selected) {
@@ -93,12 +109,17 @@ export default function CreateScreen() {
               <ModeCard
                 active={mode === 'debate'} title="Debate"
                 desc="Para discutir una idea: los tertulianos la tensan entre todos."
-                onClick={() => setMode('debate')}
+                onClick={() => changeMode('debate')}
               />
               <ModeCard
                 active={mode === 'critica'} title="Crítica"
                 desc="Para revisar un texto: lo leen y te lo devuelven con notas."
-                onClick={() => setMode('critica')}
+                onClick={() => changeMode('critica')}
+              />
+              <ModeCard
+                active={isReflexion} title="Reflexión"
+                desc="Para pensar contigo mismo: un analista te acompaña uno a uno y recuerda tus patrones."
+                onClick={() => changeMode('reflexion')}
               />
             </div>
           </div>
@@ -118,15 +139,15 @@ export default function CreateScreen() {
 
           <div>
             <div className="t-pickhead">
-              <div className="t-field-label" style={{ margin: 0 }}>Tertulianos · elige 1–3</div>
+              <div className="t-field-label" style={{ margin: 0 }}>{isReflexion ? 'Tertuliano · elige 1' : 'Tertulianos · elige 1–3'}</div>
               <span className={`t-pickcount${full ? ' is-full' : ''}`}>
-                {selected.size} / 3{full ? ' · completo' : ''}
+                {selected.size} / {maxPick}{full ? ' · completo' : ''}
               </span>
             </div>
             <div className="t-picklist">
-              {profiles.map((p) => {
+              {visibleProfiles.map((p) => {
                 const isSel = selected.has(p.id)
-                const dim = full && !isSel
+                const dim = full && !isSel && !isReflexion
                 return (
                   <div
                     key={p.id}

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Icon, { Ico } from '../ui/Icon'
+import { modeLabel } from '../../modes'
 import { useChannelStore } from '../../store/useChannelStore'
 import { useThreadStore } from '../../store/useThreadStore'
 
@@ -8,7 +9,7 @@ function buildMarkdown(channel, messages, roster) {
   const rosterById = Object.fromEntries(roster.map((p) => [p.profile_id, p]))
   const lines = []
   lines.push(`# ${channel.title || 'Sin título'}`)
-  lines.push(`_${channel.mode === 'debate' ? 'Debate' : 'Crítica'} · ${roster.map((p) => p.name).join(', ')} · Agora_`)
+  lines.push(`_${modeLabel(channel.mode)} · ${roster.map((p) => p.name).join(', ')} · Agora_`)
   lines.push('')
   for (const m of messages) {
     if (m.role === 'human') {
