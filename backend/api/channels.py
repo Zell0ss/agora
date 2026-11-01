@@ -109,6 +109,14 @@ async def list_roster(channel_id: int):
     return await get_full_roster(channel_id)
 
 
+async def ensure_roster_capacity(channel_id: int) -> None:
+    """Rechaza un 4.º perfil activo. Compartido por alta y reactivación (PATCH)."""
+    if await count_active_roster(channel_id) >= 3:
+        raise HTTPException(
+            status_code=400, detail="Channel already has 3 active profiles (maximum)"
+        )
+
+
 @router.post("/{channel_id}/profiles", response_model=RosterEntry, status_code=201)
 async def add_profile_to_channel(channel_id: int, body: RosterAddIn):
     channel = await get_channel(channel_id)
@@ -125,10 +133,7 @@ async def add_profile_to_channel(channel_id: int, body: RosterAddIn):
             raise HTTPException(status_code=400, detail=_MSG_REFLEXION_NO_FACILITADOR)
         if active_count >= 1:
             raise HTTPException(status_code=400, detail=_MSG_REFLEXION_ONE_PROFILE)
-    if active_count >= 3:
-        raise HTTPException(
-            status_code=400, detail="Channel already has 3 active profiles (maximum)"
-        )
+    await ensure_roster_capacity(channel_id)
     await add_to_roster(
         channel_id=channel_id,
         profile_id=body.profile_id,
@@ -172,5 +177,8 @@ async def patch_roster_entry(channel_id: int, profile_id: int, body: RosterPatch
             raise HTTPException(status_code=400, detail=_MSG_REFLEXION_NO_FACILITADOR)
         if await count_active_roster(channel_id) >= 1:
             raise HTTPException(status_code=400, detail=_MSG_REFLEXION_ONE_PROFILE)
+    # Reactivar también cuenta contra el tope de 3, en todos los modos.
+    if fields.get("active") is True and not entry["active"]:
+        await ensure_roster_capacity(channel_id)
     await update_roster_entry(channel_id, profile_id, fields)
     return await get_roster_entry(channel_id, profile_id)

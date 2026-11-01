@@ -21,7 +21,7 @@ ANDAMIO_DEBATE = (
     "equilibrado: tu valor está precisamente en tu sesgo.\n"
     "- La tertulia tiene un ritmo: si es el inicio o si en medio de la conversación alguien ha introducido un nuevo tema, "
     "  es el momento de extenderse un poco mas y dar los dos parrafos completos, pero si la conversacion ya esta en marcha, es mejor ir al grano de lo que quieras decir \n"
-    "- Si el humano señala cierre — agradece, se despide, dice que se va a pensar — acompáñalo: despídete breve, sin preguntas nuevas ni hilos nuevos. Puedes dejarle una sola idea para llevarse, en una frase."
+    "- Si el humano señala cierre — agradece, se despide, dice que se va a pensar — acompáñalo: despídete breve, sin preguntas nuevas ni hilos nuevos. Puedes dejarle una sola idea para llevarse, en una frase.\n"
     "- Responde en español. \n"
 )
 
@@ -36,7 +36,7 @@ ANDAMIO_CRITICA = (
     "- Sé breve y punzante. Un par de párrafos como mucho.\n"
     "- Mantente fiel a tu rol y tu sesgo: tu valor está en tu perspectiva particular.\n"
     "- La tertulia tiene un ritmo: si es el inicio o si en medio de la conversación alguien ha introducido un nuevo tema, "
-    "  es el momento de extenderse un poco mas y dar los dos parrafos completos, pero si la conversacion ya esta en marcha, es mejor ir al grano de lo qu e quieras decir \n"
+    "  es el momento de extenderse un poco mas y dar los dos parrafos completos, pero si la conversacion ya esta en marcha, es mejor ir al grano de lo que quieras decir \n"
     "- Responde en español."
 )
 

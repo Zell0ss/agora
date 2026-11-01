@@ -409,3 +409,48 @@ async def test_patch_mode_to_reflexion_with_invalid_roster_rejected(tipos):
     assert resp.status_code == 400
     assert "reflexion" in resp.json()["detail"].lower()
     upd.assert_not_called()
+
+
+async def _patch_active(entry_active: bool, active_count: int):
+    from backend.main import app
+
+    update = AsyncMock()
+    with (
+        patch("backend.api.channels.get_channel", AsyncMock(return_value=MOCK_CHANNEL)),
+        patch(
+            "backend.api.channels.get_roster_entry",
+            AsyncMock(return_value={**MOCK_ROSTER_ENTRY, "active": entry_active}),
+        ),
+        patch(
+            "backend.api.channels.count_active_roster",
+            AsyncMock(return_value=active_count),
+        ),
+        patch("backend.api.channels.update_roster_entry", update),
+    ):
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as ac:
+            resp = await ac.patch("/channels/1/profiles/1", json={"active": True})
+    return resp, update
+
+
+@pytest.mark.asyncio
+async def test_patch_reactivate_blocked_at_roster_cap():
+    resp, update = await _patch_active(entry_active=False, active_count=3)
+    assert resp.status_code == 400
+    assert resp.json()["detail"] == "Channel already has 3 active profiles (maximum)"
+    update.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_patch_reactivate_allowed_below_cap():
+    resp, update = await _patch_active(entry_active=False, active_count=2)
+    assert resp.status_code == 200
+    update.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_patch_active_on_already_active_entry_at_cap_ok():
+    resp, update = await _patch_active(entry_active=True, active_count=3)
+    assert resp.status_code == 200
+    update.assert_awaited_once()
