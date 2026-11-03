@@ -47,3 +47,27 @@ Responde a: 38bdbb9 (H4-informe)
 2. Para con un anexo en `H4-informe.md` y la salida de `make test`.
 3. Si Josem te da el «sí» al paso 5, hazlo **después** del retoque, para que pruebe el prompt
    definitivo.
+
+## 4. Revisión del anexo (2026-11-03)
+
+Responde a: 88e8661 (H4-informe, anexo)
+
+Revisado contra el código de `e16fa54`. He vuelto a pasar `pytest`: **124 passed**.
+
+- **Las dos sustituciones** son independientes, cada una con su estado, y solo se hace `PATCH` si
+  algo cambia. `replace_block` mantiene su contrato. ✅
+- **El texto nuevo no puede confundirse con el antiguo:** `NEW_FIRST` («…distorsionados.») no está
+  contenido en `OLD_FIRST` («…distorsionados de forma estructurada.»), así que la comprobación
+  «ya actualizada» no da falsos positivos. ✅
+- **En dev**, el resultado sobre los perfiles reales es idéntico a `SYSTEM_PROMPT`. ✅
+
+**Veredicto: H4 aprobado. La fase 1 queda lista para el cierre.**
+
+## Para el programador
+
+Responde a: 88e8661 (H4-informe, anexo)
+
+1. No hay más hitos. El cierre (`PLAN.md` § «Cierre de la fase») lo ejecuta Josem.
+2. Si Josem te da el «sí» al paso 5 [API], hazlo ahora contra :8011 y añádelo como anexo. No
+   bloquea el cierre.
+3. Al terminar, deja `tomorrow.md` al día (el estado: fase 1 cerrada o pendiente de despliegue).
