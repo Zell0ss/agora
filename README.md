@@ -88,7 +88,7 @@ agora/
 │   │   ├── store/       # Zustand stores (channel, thread, app)
 │   │   └── styles/      # tertulia.css, tertulia-screens.css
 │   └── nginx.conf       # production nginx config (port 5151)
-├── agora-backend.service   # systemd unit
+├── deploy/agora-backend.service  # systemd unit (fija DB_NAME de producción, D22)
 ├── agora-frontend.service  # systemd unit (Vite dev server)
 ├── Makefile
 └── docs-disenio/          # design decisions, seed profiles, wireframes
