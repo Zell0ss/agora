@@ -244,7 +244,6 @@ async def maybe_compress(channel_id: int, mode: str = "debate") -> None:
         )
         return
 
-
     if not new_acta or not new_acta.strip():
         logger.warning(
             "compressor: acta vacía devuelta por {} channel_id={} — descartada",

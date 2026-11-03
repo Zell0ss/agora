@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
 
-from backend.db.queries.messages import get_channel_messages
+from backend.db.queries.messages import get_channel_messages, get_total_cost_usd
 from backend.db.queries.profiles import get_profile
 from backend.db.queries.channels import (
     add_to_roster,
@@ -99,6 +99,16 @@ async def list_channel_messages(channel_id: int):
     if not channel:
         raise HTTPException(status_code=404, detail=f"Channel {channel_id} not found")
     return await get_channel_messages(channel_id)
+
+
+@router.get("/{channel_id}/cost")
+async def get_channel_cost(channel_id: int) -> dict[str, str]:
+    # D21: total del canal con la fontanería (compresión y síntesis), para cargarlo en la UI.
+    # Endpoint propio y no un campo de ChannelOut: en la lista serían N consultas.
+    if not await get_channel(channel_id):
+        raise HTTPException(status_code=404, detail=f"Channel {channel_id} not found")
+    total = await get_total_cost_usd(channel_id)
+    return {"total_cost_usd": str(total)}
 
 
 @router.get("/{channel_id}/profiles", response_model=list[RosterEntry])

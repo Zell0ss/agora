@@ -454,3 +454,33 @@ async def test_patch_active_on_already_active_entry_at_cap_ok():
     resp, update = await _patch_active(entry_active=True, active_count=3)
     assert resp.status_code == 200
     update.assert_awaited_once()
+
+
+# ── Pruebas normativas fase 1, retoque H2.1 (H2-revision.md §2.1; D21) ──────
+@pytest.mark.asyncio
+async def test_get_channel_cost_returns_total():
+    from decimal import Decimal
+    from backend.main import app
+
+    with (
+        patch("backend.api.channels.get_channel", AsyncMock(return_value=MOCK_CHANNEL)),
+        patch("backend.api.channels.get_total_cost_usd", AsyncMock(return_value=Decimal("0.15"))),
+    ):
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+            resp = await ac.get("/channels/1/cost")
+    assert resp.status_code == 200
+    assert resp.json() == {"total_cost_usd": "0.15"}
+
+
+@pytest.mark.asyncio
+async def test_get_channel_cost_404():
+    from backend.main import app
+
+    with (
+        patch("backend.api.channels.get_channel", AsyncMock(return_value=None)),
+        patch("backend.api.channels.get_total_cost_usd", AsyncMock()) as total,
+    ):
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+            resp = await ac.get("/channels/999/cost")
+    assert resp.status_code == 404
+    total.assert_not_called()

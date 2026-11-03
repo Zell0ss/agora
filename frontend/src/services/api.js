@@ -20,6 +20,7 @@ export const getChannels = () => request('GET', '/channels')
 export const createChannel = (body) => request('POST', '/channels', body)
 export const getChannelMessages = (id) => request('GET', `/channels/${id}/messages`)
 export const getRoster = (id) => request('GET', `/channels/${id}/profiles`)
+export const getChannelCost = (id) => request('GET', `/channels/${id}/cost`)
 export const addToRoster = (channelId, body) =>
   request('POST', `/channels/${channelId}/profiles`, body)
 export const removeFromRoster = (channelId, profileId) =>

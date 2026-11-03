@@ -111,8 +111,13 @@ _TEMPLATES = {"reflexion": _SYNTHESIS_PROMPT_REFLEXION}
 
 
 async def _done_event(channel_id: int) -> str:
-    # D21: el done lleva siempre el total del canal (string, como TURN_COMPLETE), también en caché.
-    total = await get_total_cost_usd(channel_id)
+    # D21: el done lleva el total del canal (string, como TURN_COMPLETE), también en caché.
+    # Fail-open: si la BD falla, done sin total (el frontend lo tolera) y no se corta el stream.
+    try:
+        total = await get_total_cost_usd(channel_id)
+    except Exception as exc:
+        logger.error("synthesizer: no se pudo leer el total channel_id={}: {}", channel_id, exc)
+        return f"data: {json.dumps({'type': 'done'})}\n\n"
     return f"data: {json.dumps({'type': 'done', 'total_cost_usd': str(total)})}\n\n"
 
 

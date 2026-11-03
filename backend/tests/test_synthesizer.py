@@ -126,3 +126,31 @@ async def test_sintesis_cacheada_no_registra():
     events, insert_usage = await _synthesize_h2(cached={"up_to_msg_id": 2, "content": "previa"})
     insert_usage.assert_not_called()
     assert events[-1] == {"type": "done", "total_cost_usd": "0.127"}
+
+
+# Regresión retoque H2.2: si el total falla, la síntesis termina igual con un done sin total.
+@pytest.mark.asyncio
+async def test_done_sin_total_si_falla_la_bd():
+    from backend.services.synthesizer import run_synthesis
+
+    async def fake_stream(system, messages, model, temperature):
+        yield "síntesis"
+        yield dict(_SYNTH_USAGE)
+
+    base = "backend.services.synthesizer."
+    with (
+        patch(base + "get_channel", AsyncMock(return_value=CHANNEL)),
+        patch(base + "get_moderador_profile", AsyncMock(return_value=MODERADOR)),
+        patch(base + "get_full_transcript", AsyncMock(return_value=ROWS)),
+        patch(base + "get_last_message_id", AsyncMock(return_value=2)),
+        patch(base + "get_synthesis_cache", AsyncMock(return_value=None)),
+        patch(base + "get_active_roster", AsyncMock(return_value=ROSTER)),
+        patch(base + "save_synthesis", AsyncMock()) as save,
+        patch(base + "stream_turn", fake_stream),
+        patch(base + "insert_llm_usage", AsyncMock()),
+        patch(base + "get_total_cost_usd", AsyncMock(side_effect=RuntimeError("BD caída"))),
+    ):
+        chunks = [c async for c in run_synthesis(2)]
+    events = [json.loads(c.removeprefix("data: ")) for c in chunks]
+    save.assert_called_once()
+    assert events[-1] == {"type": "done"}

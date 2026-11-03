@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { getChannels, getRoster, getChannelMessages, getProfiles } from '../services/api'
+import { getChannels, getRoster, getChannelMessages, getProfiles, getChannelCost } from '../services/api'
 import { useThreadStore } from './useThreadStore'
 
 export const useChannelStore = create((set, get) => ({
@@ -17,10 +17,12 @@ export const useChannelStore = create((set, get) => ({
     useThreadStore.getState().setMessages([])
 
     try {
-      const [rosterEntries, allProfiles, rawMessages] = await Promise.all([
+      const [rosterEntries, allProfiles, rawMessages, cost] = await Promise.all([
         getRoster(channelId),
         getProfiles(),
         getChannelMessages(channelId),
+        // D21: el total incluye compresión y síntesis; si falla, se usa la suma local (abajo).
+        getChannelCost(channelId).catch(() => null),
       ])
 
       // Discard stale results if user switched channels while fetching
@@ -45,12 +47,13 @@ export const useChannelStore = create((set, get) => ({
         costUsd: m.cost_usd ? String(m.cost_usd) : null,
       }))
 
-      const totalCost = rawMessages.reduce((sum, m) => sum + parseFloat(m.cost_usd || 0), 0)
+      const localTotal = rawMessages.reduce((sum, m) => sum + parseFloat(m.cost_usd || 0), 0)
+      const totalCost = cost?.total_cost_usd ?? (localTotal > 0 ? String(localTotal) : '0')
 
       set({ roster })
       const ts = useThreadStore.getState()
       ts.setMessages(messages)
-      ts.setCost(totalCost > 0 ? String(totalCost) : '0')
+      ts.setCost(totalCost)
     } catch (err) {
       useThreadStore.getState().setError('Error al cargar el canal. ¿Reintentar?')
     }
