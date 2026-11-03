@@ -1,32 +1,36 @@
 # tomorrow.md — Agora
 
-## Punto de parada (2026-10-31)
-Modo de canal `reflexion` terminado y **desplegado en producción** (migración 001 aplicada,
-`agora-backend` reiniciado, frontend construido, perfil Analista TCC con id=12). Tests: backend 81/81,
-frontend 26/26. Commits subidos a `origin/main` hasta `bc76328`.
+## Punto de parada (2026-11-03)
+**Fase 1 (ajustes a reflexion) aprobada y pendiente del cierre de Josem.** Rama
+`fase1-reflexion-ajustes`, worktree `/data/agora-fase1`; último commit de código `e16fa54`.
+Tests en la rama: backend 124/124, frontend 30/30. Buzón: `docs/fase1/` (último, H4-revision §4).
+Gasto de API de la fase: 0,082 USD (H3).
 
 ## Siguiente paso
-1. Probar Reflexión en producción (:5151) con uso real: 2–3 turnos con el Analista TCC y una síntesis.
-2. (hecho) Decisiones registradas como D15–D18 en `docs-disenio/agora-disenio-decisiones.md`.
-3. Decidir si `scripts/rx.sh` (despliegue, ya usado) se commitea o se borra; sigue sin versionar.
+1. **Josem: cierre de la fase**, en `/data/agora` y **en este orden** (`docs/fase1/PLAN.md` § «Cierre»):
+   copia de seguridad → migración 002 en `tertulia_db` → `git merge --ff-only fase1-reflexion-ajustes`
+   → reinicio de `agora-backend` → build del frontend → `seed_analista_tcc.py --update` y `--opus`
+   contra :8001 → `git worktree remove /data/agora-fase1`.
+2. Opcional, antes del cierre: paso 5 de H4 [API] (turno con el prompt flexible contra :8011, unos 0,03 USD).
+   Solo con el «sí» de Josem.
+3. Pendiente desde antes: decidir si `scripts/rx.sh` (sin versionar, en `/data/agora`) se commitea o se borra.
 
 ## Gotchas
-- `docs-disenio/` está en `.gitignore`: D15–D18 y los cambios de §5/§6 existen solo en disco, sin
-  versionar ni respaldar por git.
-- **Solo hay una BD (`tertulia_db`)**: `.env` y el servicio apuntan a la misma, no hay BD de desarrollo.
-  Para pruebas aisladas se creó `tertulia_dev` (sigue existiendo; `DROP` opcional). Con
-  `DB_NAME=tertulia_dev` en el entorno se sobrescribe el `.env`.
-- Puertos 8002, 8003 y 8004 los usan otros servicios de seb01; el 8013 estaba libre.
-- `npm run build` en `frontend/` equivale a desplegar el frontend: nginx sirve `dist/` sin reload.
-- `init.sql` solo vale para BDs nuevas; las existentes necesitan `backend/db/migrations/`.
-- La temperatura de un perfil con `claude-sonnet-4-6` se guarda pero no se envía a la API (`llm.py`).
+- **La migración 002 va antes del reinicio.** Con el código nuevo y sin la tabla `llm_usage`,
+  `get_total_cost_usd` falla y el `TURN_COMPLETE` de cada turno da error.
+- **Desde H3, `/data/agora/.env` apunta a `tertulia_dev`.** Producción la fija solo la unidad
+  (`Environment=DB_NAME=tertulia_db`, D22). Un script ejecutado a mano en `/data/agora` va a desarrollo.
+- **D23:** tras el reinicio, todos los perfiles Sonnet envían su `temperature` guardada (antes iban a
+  1.0). La tabla de valores está en `docs/fase1/H4-informe.md`; Josem tiene que confirmarlos.
+- `tertulia_dev` tiene restos de H3: los canales 3 y 4, el clon Opus (id 13) y una fila en
+  `llm_usage`. `scripts/crear_bd_dev.sh` es idempotente y no los borra.
+- `docs-disenio/` está en `.gitignore`: el registro D<n> canónico solo existe en disco. Hay copia
+  versionada en el vault (`30-projects/agora/ADR-reflexion.md`).
+- `npm run build` en `/data/agora/frontend` equivale a desplegar el frontend (nginx sirve `dist/`).
 - La síntesis localiza al Moderador por `funcion LIKE '%moderador%'` (hoy Orson, id 6). Sin él
-  responde HTTP 200 con un evento SSE `error`, fácil de pasar por alto.
-- En modo reflexion se puede elegir cualquier tertuliano (también Sócrates u Orson); decisión
-  tomada: dejarlo así.
-- La síntesis de reflexion usa `type: reflexion-sintesis` y `tags: [reflexion]` en el frontmatter,
-  distinto de debate. Si el vault filtra por `tertulia-sintesis`, no las recogerá.
-- Copia de seguridad previa a la migración: `~/backups/agora-channels-pre-reflexion-202610312048.sql`.
+  responde HTTP 200 con un evento SSE `error`.
+- La síntesis de reflexion usa `type: reflexion-sintesis` y `tags: [reflexion]`; si el vault filtra
+  por `tertulia-sintesis`, no las recoge.
 
 ## Bloqueos
-Ninguno.
+Ninguno por parte del programador. El cierre espera a Josem.
