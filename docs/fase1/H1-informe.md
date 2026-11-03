@@ -5,7 +5,7 @@ Responde a: 101cd5d (H0-revision, §Para el programador)
 ## Hecho
 
 **Retoque de H0** (H0-revision §2.2):
-- `85cd2f0`: `git rm agora-backend.service` (raíz). `install-services` instala y arranca solo
+- `fa57fd2`: `git rm agora-backend.service` (raíz). `install-services` instala y arranca solo
   `agora-backend` desde `deploy/`; ya no hace `cp`, `enable` ni `start` de `agora-frontend`.
   `agora-frontend.service` sigue en el repo.
 - `700eb94`: el árbol de `README.md` apuntaba a la unidad borrada; ahora apunta a `deploy/`.
