@@ -17,6 +17,7 @@ logs/
 .claude 
 docs/*
 !docs/superpowers/
+!docs/fase*/
 docs-disenio/
 .ruff_cache/
 .pytest_cache/
