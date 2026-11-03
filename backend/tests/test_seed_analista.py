@@ -70,3 +70,25 @@ def test_update_ignora_otros_perfiles():
     request, calls = _fake_api([{"id": 6, "name": "Orson", "system_prompt": old}])
     seed.update_profiles("http://x", request=request)
     assert not [c for c in calls if c[0] == "PATCH"]
+
+
+# ── Pruebas normativas retoque H4.1 (H4-revision.md §2.2) ───────────────────
+def test_prompt_sin_estructurada():
+    assert "de forma estructurada" not in SYSTEM_PROMPT
+
+
+def test_update_sustituye_tambien_la_primera_linea():
+    # El prompt tal como se dio de alta antes de D24 (los dos textos antiguos).
+    old_prompt = SYSTEM_PROMPT.replace(seed.NEW_FIRST, seed.OLD_FIRST).replace(seed.NEW_BLOCK, seed.OLD_BLOCK)
+    assert seed.OLD_FIRST in old_prompt and seed.OLD_BLOCK in old_prompt
+    new = seed.replace_block(old_prompt)
+    assert seed.OLD_FIRST not in new and seed.OLD_BLOCK not in new
+    assert new == SYSTEM_PROMPT
+
+
+def test_update_sustituciones_independientes():
+    # Regresión: con solo uno de los textos antiguos, cambia ese y el otro se queda como está.
+    solo_linea = SYSTEM_PROMPT.replace(seed.NEW_FIRST, seed.OLD_FIRST)
+    assert seed.replace_block(solo_linea) == SYSTEM_PROMPT
+    solo_bloque = "Prompt editado.\n\n" + seed.OLD_BLOCK
+    assert seed.replace_block(solo_bloque) == "Prompt editado.\n\n" + seed.NEW_BLOCK

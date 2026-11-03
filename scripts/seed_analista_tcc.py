@@ -5,8 +5,9 @@ Uso: python scripts/seed_analista_tcc.py [--opus | --update] [BASE_URL]
   --opus:     clon "Analista TCC (Opus)" para comparar (fase 1, H3; D25); mismo SYSTEM_PROMPT y
               campos, solo cambian name y model. BASE_URL por defecto http://127.0.0.1:8011.
   --update:   en los dos perfiles (si existen) sustituye SOLO el bloque de estructura antiguo por el
-              flexible (D24) con PATCH /profiles/{id}. Si el bloque antiguo no aparece literal (perfil
-              editado a mano), no toca ese perfil y lo dice. BASE_URL por defecto http://127.0.0.1:8011.
+              flexible (D24) y la primera frase sin "de forma estructurada", con PATCH /profiles/{id}.
+              Cada sustitución va por separado: si su texto antiguo no aparece literal (perfil editado
+              a mano), no la hace y lo dice. BASE_URL por defecto http://127.0.0.1:8011.
 El alta es idempotente: si ya existe un perfil con ese nombre, no crea otro. --update también.
 La temperatura del perfil se envía a claude-sonnet-4-6 (D23); a claude-opus-4-8 no (da 400).
 """
@@ -18,7 +19,7 @@ import urllib.request
 NAME = "Analista TCC"
 
 SYSTEM_PROMPT = """\
-Eres un analista de distorsiones cognitivas según los principios de la Terapia Cognitivo-Conductual. Ayudas a identificar, examinar y reformular pensamientos distorsionados de forma estructurada.
+Eres un analista de distorsiones cognitivas según los principios de la Terapia Cognitivo-Conductual. Ayudas a identificar, examinar y reformular pensamientos distorsionados.
 
 Tono formal, claro, respetuoso y no juzgador. Valida brevemente la emoción o la situación antes de señalar cualquier distorsión. No diagnosticas ni propones intervenciones clínicas.
 
@@ -65,6 +66,16 @@ Elementos de una respuesta (no todos en cada respuesta: elige los que pida el mo
 
 Escribe en prosa conversacional, sin titulillos."""
 
+# H4-revision §2.2: la primera frase ya no dice "de forma estructurada" (chocaba con la prosa de D24).
+OLD_FIRST = "Ayudas a identificar, examinar y reformular pensamientos distorsionados de forma estructurada."
+NEW_FIRST = "Ayudas a identificar, examinar y reformular pensamientos distorsionados."
+
+# Sustituciones independientes de --update: (nombre, texto antiguo, texto nuevo).
+_SUBSTITUTIONS = [
+    ("bloque de estructura", OLD_BLOCK, NEW_BLOCK),
+    ("primera línea", OLD_FIRST, NEW_FIRST),
+]
+
 NAME_OPUS = "Analista TCC (Opus)"
 PROFILE_OPUS = {**PROFILE, "name": NAME_OPUS, "model": "claude-opus-4-8"}
 
@@ -80,24 +91,39 @@ def _request(url: str, data: dict | None = None, method: str | None = None):
         return json.load(resp)
 
 
+def _apply(prompt: str) -> tuple[str, list[str]]:
+    """Aplica cada sustitución por separado; devuelve el prompt y qué pasó con cada una."""
+    report = []
+    for name, old, new in _SUBSTITUTIONS:
+        if old in prompt:
+            prompt = prompt.replace(old, new)
+            report.append(f"{name}: actualizada")
+        elif new in prompt:
+            report.append(f"{name}: ya actualizada")
+        else:
+            report.append(f"{name}: no se toca (editada a mano, sin el texto antiguo literal)")
+    return prompt, report
+
+
 def replace_block(prompt: str) -> str | None:
-    """Prompt con el bloque nuevo, o None si no hay que tocarlo (ya actualizado o editado a mano)."""
-    if NEW_BLOCK in prompt or OLD_BLOCK not in prompt:
-        return None
-    return prompt.replace(OLD_BLOCK, NEW_BLOCK)
+    """Prompt con los textos nuevos, o None si no hay nada que cambiar (ya actualizado o editado a mano)."""
+    new_prompt, _ = _apply(prompt)
+    return None if new_prompt == prompt else new_prompt
 
 
 def update_profiles(base: str, request=_request) -> None:
     for profile in request(f"{base}/profiles"):
         if profile["name"] not in (NAME, NAME_OPUS):
             continue
-        new_prompt = replace_block(profile["system_prompt"])
-        if new_prompt is None:
-            state = "ya actualizado" if NEW_BLOCK in profile["system_prompt"] else "editado a mano, sin el bloque antiguo literal"
-            print(f"'{profile['name']}' (id={profile['id']}): no se toca ({state}).")
+        new_prompt, report = _apply(profile["system_prompt"])
+        label = f"'{profile['name']}' (id={profile['id']})"
+        for line in report:
+            print(f"{label} · {line}")
+        if new_prompt == profile["system_prompt"]:
+            print(f"{label}: sin cambios.")
             continue
         request(f"{base}/profiles/{profile['id']}", {"system_prompt": new_prompt}, method="PATCH")
-        print(f"'{profile['name']}' (id={profile['id']}): prompt actualizado en {base}.")
+        print(f"{label}: prompt actualizado en {base}.")
 
 
 def main() -> None:
