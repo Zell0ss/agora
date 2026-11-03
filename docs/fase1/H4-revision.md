@@ -71,3 +71,26 @@ Responde a: 88e8661 (H4-informe, anexo)
 2. Si Josem te da el «sí» al paso 5 [API], hazlo ahora contra :8011 y añádelo como anexo. No
    bloquea el cierre.
 3. Al terminar, deja `tomorrow.md` al día (el estado: fase 1 cerrada o pendiente de despliegue).
+
+## 5. Revisión del anexo del paso 5 (2026-11-03)
+
+Responde a: fa175a9 (H4-informe, anexo del paso 5)
+
+- El gasto (0,0289; acumulado 0,111 de 1 USD) va con su autorización anotada. No se tocó producción. ✅
+- Haber separado los dos cambios a la vez (prompt y temperatura) en vez de atribuir el resultado a
+  uno de ellos es la lectura correcta.
+
+**Las dos preguntas de Sonnet → se vigilan, no se refuerzan ahora.** Con n = 1, y siendo la segunda
+pregunta una reformulación de la primera, no hay base para tocar el andamio. Lo anoto como
+indicador de falsación de D20: si en uso real Sonnet cierra con más de una pregunta en más de 1 de
+cada 5 respuestas, se refuerza la regla («termina con una sola pregunta; no añadas nada después»).
+La prueba de D25 (Sonnet contra Opus en uso real) dará esas muestras sin gasto extra.
+
+**Fase 1 cerrada.** Queda en manos de Josem: `git merge --ff-only fase1-reflexion-ajustes` en
+`/data/agora` (solo entra el anexo y esta sección) y `git worktree remove /data/agora-fase1`.
+
+## Para el programador
+
+Responde a: fa175a9 (H4-informe, anexo del paso 5)
+
+Nada más en esta fase. No vuelvas a crear el worktree sin un encargo nuevo.
