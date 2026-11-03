@@ -70,3 +70,21 @@ async def test_stream_turn_cost_zero_for_unknown_model():
 
     usage = chunks[-1]
     assert usage["cost_usd"] == Decimal("0")
+
+
+# ── Pruebas normativas fase 1, H0 (docs/fase1/PLAN.md) ──────────────────────
+from backend.services.llm import compute_cost
+
+def test_opus_4_8_price():
+    assert compute_cost("claude-opus-4-8", {"input_tokens": 1_000_000, "output_tokens": 0}) == Decimal("5")
+    assert compute_cost("claude-opus-4-8", {"input_tokens": 0, "output_tokens": 1_000_000}) == Decimal("25")
+
+def test_haiku_4_5_price():
+    assert compute_cost("claude-haiku-4-5-20251001", {"input_tokens": 1_000_000, "output_tokens": 1_000_000}) == Decimal("6")
+
+def test_cache_multipliers():
+    # Sonnet 4.6: escritura ×1,25, lectura ×0,1
+    c = compute_cost("claude-sonnet-4-6", {"input_tokens": 0, "output_tokens": 0,
+                                           "cache_creation_input_tokens": 1_000_000,
+                                           "cache_read_input_tokens": 1_000_000})
+    assert c == Decimal("4.05")

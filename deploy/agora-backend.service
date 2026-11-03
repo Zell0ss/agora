@@ -1,0 +1,23 @@
+# Unidad de producción de agora-backend (D22).
+# Producción la fija aquí DB_NAME; sin EnvironmentFile=, que pisaría a Environment=.
+# El resto de la configuración (API key, usuario y contraseña de BD) lo lee pydantic del
+# .env de WorkingDirectory, que apunta a la BD de desarrollo.
+# Instalar: sudo cp deploy/agora-backend.service /etc/systemd/system/ && sudo systemctl daemon-reload
+[Unit]
+Description=Agora — backend FastAPI (uvicorn)
+After=network.target mariadb.service
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/data/agora
+Environment=DB_NAME=tertulia_db
+ExecStart=/data/agora/.venv/bin/uvicorn backend.main:app --host 127.0.0.1 --port 8001
+Restart=on-failure
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=agora-backend
+
+[Install]
+WantedBy=multi-user.target

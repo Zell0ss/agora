@@ -112,7 +112,7 @@ deploy: build
 
 install-services:
 	@echo "Instalando servicios systemd..."
-	sudo cp agora-backend.service /etc/systemd/system/agora-backend.service
+	sudo cp deploy/agora-backend.service /etc/systemd/system/agora-backend.service
 	sudo cp agora-frontend.service /etc/systemd/system/agora-frontend.service
 	sudo systemctl daemon-reload
 	sudo systemctl enable agora-backend agora-frontend

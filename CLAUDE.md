@@ -92,6 +92,21 @@ sudo systemctl status agora-backend    # verificar arranque
 journalctl -u agora-backend -n 30      # logs recientes
 ```
 
+## Desarrollo: BD y puertos (D22)
+
+Producción la fija **solo** la unidad systemd (`deploy/agora-backend.service`:
+`Environment=DB_NAME=tertulia_db`, sin `EnvironmentFile=`). El `.env` apunta a `tertulia_dev`, así
+que un script o una prueba a mano nunca escribe en producción. La variable de entorno gana al `.env`
+(`backend/tests/test_config.py`).
+
+```bash
+scripts/crear_bd_dev.sh                 # crea/actualiza tertulia_dev: esquema + migraciones + copia de profiles (idempotente; rechaza tertulia_db)
+
+# En un worktree (p. ej. /data/agora-fase1), con su .env COPIADO (no symlink) y DB_NAME=tertulia_dev:
+/data/agora/.venv/bin/uvicorn backend.main:app --host 127.0.0.1 --port 8011 --reload
+cd frontend && API_TARGET=http://localhost:8011 npm run dev      # Vite en :5173
+```
+
 ## Antes de codear — verificar siempre
 
 1. **Puerto libre en seb01:** consultar `stack.md` → mapa de puertos antes de fijar el de esta app
