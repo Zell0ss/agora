@@ -431,3 +431,81 @@ cd frontend && npx vitest run
    Duration  4.09s (transform 361ms, setup 707ms, import 983ms, tests 1.24s, environment 7.50s)
 
 ```
+
+
+---
+
+## Anexo — paso 5 [API]: turno con el prompt flexible (2026-11-03)
+
+Responde a: fcf4b8c (H4-revision §4, §Para el programador)
+
+### Hecho
+
+Josem dijo «si» al paso 5 en la ventana del programador. Cuando fui a hacerlo, Josem ya había
+ejecutado el cierre: `main` en `d82faf7`, migración 002 en `tertulia_db`, `agora-backend`
+reiniciado a las 23:35 sin errores, el build hecho, los perfiles de producción actualizados (12)
+y el clon creado (13), y el worktree borrado. Volví a crear el worktree de la rama
+(`git worktree add`) solo para este anexo. No toqué nada de `/data/agora` ni de `tertulia_db`.
+
+1. Backend del worktree en :8011 contra `tertulia_dev`, y `--update`. En los perfiles 12 y 13 se
+   hicieron las dos sustituciones; la segunda pasada dio «ya actualizada» en las dos y no hizo
+   `PATCH`. El backend se paró al terminar, sin errores en el log.
+2. La misma frase de H3.1, en dos canales `reflexion` nuevos (5: Sonnet, 6: Opus).
+
+**Ojo, hay dos cambios a la vez respecto a H3.1:** el prompt (D24) y, en Sonnet, la temperatura
+(D23: ahora 0.4, la guardada; en H3.1 iba a 1.0). Opus solo cambia de prompt.
+
+**Sonnet** (canal 5, `temperature` 0.4): `tokens_in` 1196, `tokens_out` 362, **0.00991275 USD**
+
+> Ese nudo en el estómago tiene sentido: presentar algo en lo que has invertido tiempo y energía te deja expuesto, y un tropiezo en ese momento puede quedarse grabado con mucha intensidad. Es una sensación incómoda y real.
+>
+> Dicho eso, hay dos cosas que vale la pena examinar. La primera es que describes el resultado como "razonablemente bien" y al mismo tiempo tu atención está completamente capturada por ese único fallo. Eso se parece a lo que en TCC llamamos **filtro mental**: cuando un detalle negativo ocupa tanto espacio que hace casi invisible todo lo demás. La segunda es la idea de que "todos se quedaron con eso", que es una **lectura de mente**: estás atribuyendo a los demás una conclusión concreta sin tener acceso real a lo que pensaron.
+>
+> Las dos distorsiones se refuerzan entre sí: el filtro amplifica el fallo, y la lectura de mente convierte ese fallo amplificado en el recuerdo que todos se llevan a casa.
+>
+> Antes de explorar qué evidencia tienes a favor o en contra de esa lectura de mente, me interesa quedarme un momento en el filtro: ¿qué pasaría si le dieras el mismo peso a lo que sí salió bien que al fallo? No te pido que lo minimices, sino que lo pongas en la balanza. ¿Qué aparece cuando intentas hacer eso?
+
+**Opus** (canal 6): `tokens_in` 1608, `tokens_out` 359, **0.0190225 USD**
+
+> Gracias por compartirlo. Entiendo que presentar algo en lo que has invertido tiempo y energía deja expuesto, y que ese nudo en el estómago te acompañe desde entonces habla de cuánto te importa. Me quedo un momento ahí: ese nudo es una señal real de tensión, y tiene sentido validarlo antes de examinar los pensamientos.
+>
+> Observo un par de cosas en lo que describes. Dices que el trabajo salió "razonablemente bien", pero toda tu atención se ha quedado en el único fallo; eso es lo que en TCC se llama filtro mental, cuando la mente se fija en un detalle negativo y deja fuera el resto del cuadro. Y la idea de que "todos se quedaron con eso" es una lectura de mente: estás suponiendo lo que piensan los demás sin tener acceso directo a ello.
+>
+> Me gustaría empezar por ahí. ¿Qué evidencia concreta tienes de que los asistentes se quedaran con ese fallo y no con el conjunto del trabajo?
+
+**Frente a H3.1** (una muestra; las respuestas de H3.1 están en `H3-informe.md`):
+
+| | Sonnet H3.1 → H4 | Opus H3.1 → H4 |
+|---|---|---|
+| Titulillos y negritas | negritas de sección y reformulación en cursiva → prosa; solo los nombres de las distorsiones en negrita | prosa → prosa |
+| Reformulación antes de que Josem responda | sí → **no** ✅ | no → no |
+| Una sola pregunta (D20) | ✅ → **❌ dos preguntas** («¿qué pasaría si…?» y «¿Qué aparece cuando…?»), aunque la segunda reformula la primera | ✅ → ✅ |
+| Emoción y cuerpo primero | ✅ → ✅ | ✅ → ✅ («Me quedo un momento ahí») |
+| No afirmar historial | ✅ → ✅ | ✅ → ✅ |
+
+Lectura: el prompt flexible quita la estructura rígida y la reformulación prematura en Sonnet, que
+era lo que buscaba D24. Pero en esta muestra Sonnet hace dos preguntas seguidas, y eso va contra
+D20, que vive en el andamio. Con dos cambios a la vez y n = 1 no se puede atribuir al prompt ni a
+la temperatura. Opus ya se portaba así en H3.1, y sigue igual.
+
+### Gasto
+
+**0,0289 USD**, autorizado por Josem el 2026-11-03 («si»), en la ventana del programador.
+
+| Modelo | USD |
+|---|---|
+| `claude-sonnet-4-6` | 0,00991275 |
+| `claude-opus-4-8` | 0,0190225 |
+| **Paso 5** | **0,02893525** |
+| **Acumulado de la fase** (H3 + paso 5) | **0,11083475** de 1 USD |
+
+### Desviaciones
+
+- **Worktree vuelto a crear** después del cierre de Josem, solo para este anexo. Hace falta otro
+  `git merge --ff-only fase1-reflexion-ajustes` en `/data/agora` (solo entra este fichero) y
+  después `git worktree remove /data/agora-fase1`.
+
+### Decisiones que necesito
+
+1. **Las dos preguntas de Sonnet:** ¿se vigila (otra muestra en uso real) o se refuerza la regla en
+   el andamio o en el perfil? Lo decides tú y Josem; no es para esta fase, que ya está cerrada.
