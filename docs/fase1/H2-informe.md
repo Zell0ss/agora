@@ -218,3 +218,197 @@ cd frontend && npx vitest run
    Duration  4.31s (transform 289ms, setup 580ms, import 963ms, tests 1.23s, environment 7.45s)
 
 ```
+
+---
+
+## Anexo — retoques de H2-revision (2026-11-03)
+
+Responde a: d5116cb (H2-revision, §Para el programador)
+
+### Hecho
+
+Commit `27c2cbd`.
+
+1. **H2.1 `GET /channels/{id}/cost`** → `200 {"total_cost_usd": "<string>"}` (`str()` del
+   `Decimal`, igual que `TURN_COMPLETE`), `404` si el canal no existe, y en ese caso no consulta el
+   total. Comentario `D21` en el endpoint, con el porqué de no meterlo en `ChannelOut`.
+   **Frontend:** `getChannelCost` en `api.js`. `setActive` (la función de carga del canal en
+   `useChannelStore`, la que la revisión llama `loadChannel`) lo pide en el mismo `Promise.all`,
+   con `.catch(() => null)` para que un fallo no tumbe la carga, y usa `total_cost_usd` en
+   `setCost`. Si falla, usa la suma local de antes, con el mismo formato que antes.
+2. **H2.2** `_done_event` con fail-open: si `get_total_cost_usd` lanza, escribe `logger.error` y
+   emite `done` sin total. Quitada la línea en blanco doble de `maybe_compress`.
+
+**Pruebas normativas copiadas:** `test_get_channel_cost_returns_total`,
+`test_get_channel_cost_404` y las dos de vitest (`store/useChannelStore.test.js`: usa el total de
+`/cost`, y si falla usa la suma de `messages.cost_usd`). La de respaldo ya pasaba antes del
+cambio, porque describe lo que el código hacía hasta ahora; la otra falló hasta implementar.
+**Regresión:** `test_done_sin_total_si_falla_la_bd`: la síntesis se guarda y el último evento es
+`{"type": "done"}`.
+
+**`make test`:** backend **112/112** (109 + 3), frontend **30/30** (28 + 2). `vite build` compila
+(salida al scratchpad).
+
+### Gasto
+
+0.
+
+### Desviaciones
+
+Ninguna.
+
+### Decisiones que necesito
+
+Ninguna. H3 sigue esperando lo que dice la revisión: el «sí» de Josem (tope de 1 USD), la
+migración 002 en `tertulia_dev` y el `.env` de `/data/agora` en desarrollo.
+
+### Salida de `make test`
+
+```
+/data/agora/.venv/bin/python -m pytest backend/tests/ -v
+============================= test session starts ==============================
+platform linux -- Python 3.11.0rc1, pytest-9.0.3, pluggy-1.6.0 -- /data/agora/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /data/agora-fase1
+configfile: pyproject.toml
+plugins: anyio-4.13.0, asyncio-1.4.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collecting ... collected 112 items
+
+backend/tests/test_andamio.py::test_tertuliano_debate_includes_andamio PASSED [  0%]
+backend/tests/test_andamio.py::test_facilitador_no_andamio PASSED        [  1%]
+backend/tests/test_andamio.py::test_tertuliano_critica_includes_andamio_critica PASSED [  2%]
+backend/tests/test_andamio.py::test_transcript_labels_human_as_josem PASSED [  3%]
+backend/tests/test_andamio.py::test_transcript_labels_persona_by_name PASSED [  4%]
+backend/tests/test_andamio.py::test_transcript_skips_system_role PASSED  [  5%]
+backend/tests/test_andamio.py::test_summary_prepended_to_transcript PASSED [  6%]
+backend/tests/test_andamio.py::test_empty_messages_returns_placeholder_block PASSED [  7%]
+backend/tests/test_andamio.py::test_tertuliano_reflexion_uses_andamio_reflexion PASSED [  8%]
+backend/tests/test_andamio.py::test_reflexion_does_not_use_other_andamios PASSED [  8%]
+backend/tests/test_andamio.py::test_andamio_reflexion_contains_crisis_clause PASSED [  9%]
+backend/tests/test_andamio.py::test_facilitador_reflexion_no_andamio PASSED [ 10%]
+backend/tests/test_andamio.py::test_debate_and_critica_system_unchanged PASSED [ 11%]
+backend/tests/test_andamio.py::test_reflexion_no_afirma_historial PASSED [ 12%]
+backend/tests/test_andamio.py::test_reflexion_una_sola_pregunta PASSED   [ 13%]
+backend/tests/test_andamio.py::test_reflexion_reglas_nuevas PASSED       [ 14%]
+backend/tests/test_andamio.py::test_reflexion_crisis_sigue_al_final PASSED [ 15%]
+backend/tests/test_andamio.py::test_debate_y_critica_no_cambian PASSED   [ 16%]
+backend/tests/test_channels_api.py::test_create_channel PASSED           [ 16%]
+backend/tests/test_channels_api.py::test_list_channels PASSED            [ 17%]
+backend/tests/test_channels_api.py::test_get_channel PASSED              [ 18%]
+backend/tests/test_channels_api.py::test_get_channel_not_found PASSED    [ 19%]
+backend/tests/test_channels_api.py::test_patch_channel PASSED            [ 20%]
+backend/tests/test_channels_api.py::test_list_roster PASSED              [ 21%]
+backend/tests/test_channels_api.py::test_add_to_roster PASSED            [ 22%]
+backend/tests/test_channels_api.py::test_add_to_roster_limit_exceeded PASSED [ 23%]
+backend/tests/test_channels_api.py::test_remove_from_roster PASSED       [ 24%]
+backend/tests/test_channels_api.py::test_remove_from_roster_not_found PASSED [ 25%]
+backend/tests/test_channels_api.py::test_patch_roster_entry PASSED       [ 25%]
+backend/tests/test_channels_api.py::test_list_channel_messages_returns_history PASSED [ 26%]
+backend/tests/test_channels_api.py::test_list_channel_messages_404_unknown_channel PASSED [ 27%]
+backend/tests/test_channels_api.py::test_create_reflexion_channel PASSED [ 28%]
+backend/tests/test_channels_api.py::test_create_channel_unknown_mode_rejected PASSED [ 29%]
+backend/tests/test_channels_api.py::test_add_tertuliano_to_empty_reflexion_roster PASSED [ 30%]
+backend/tests/test_channels_api.py::test_add_facilitador_to_reflexion_rejected PASSED [ 31%]
+backend/tests/test_channels_api.py::test_add_second_profile_to_reflexion_rejected PASSED [ 32%]
+backend/tests/test_channels_api.py::test_reactivating_second_profile_in_reflexion_rejected PASSED [ 33%]
+backend/tests/test_channels_api.py::test_debate_roster_rules_unchanged PASSED [ 33%]
+backend/tests/test_channels_api.py::test_patch_mode_to_reflexion_with_one_tertuliano_ok PASSED [ 34%]
+backend/tests/test_channels_api.py::test_patch_mode_to_reflexion_with_invalid_roster_rejected[tipos0] PASSED [ 35%]
+backend/tests/test_channels_api.py::test_patch_mode_to_reflexion_with_invalid_roster_rejected[tipos1] PASSED [ 36%]
+backend/tests/test_channels_api.py::test_patch_mode_to_reflexion_with_invalid_roster_rejected[tipos2] PASSED [ 37%]
+backend/tests/test_channels_api.py::test_patch_reactivate_blocked_at_roster_cap PASSED [ 38%]
+backend/tests/test_channels_api.py::test_patch_reactivate_allowed_below_cap PASSED [ 39%]
+backend/tests/test_channels_api.py::test_patch_active_on_already_active_entry_at_cap_ok PASSED [ 40%]
+backend/tests/test_channels_api.py::test_get_channel_cost_returns_total PASSED [ 41%]
+backend/tests/test_channels_api.py::test_get_channel_cost_404 PASSED     [ 41%]
+backend/tests/test_compressor.py::test_maybe_compress_skips_when_below_threshold PASSED [ 42%]
+backend/tests/test_compressor.py::test_maybe_compress_compresses_when_at_threshold PASSED [ 43%]
+backend/tests/test_compressor.py::test_maybe_compress_uses_summary_after_id PASSED [ 44%]
+backend/tests/test_compressor.py::test_reflexion_prompt_has_the_five_sections PASSED [ 45%]
+backend/tests/test_compressor.py::test_reflexion_prompt_drops_debate_only_rules PASSED [ 46%]
+backend/tests/test_compressor.py::test_reflexion_prompt_keeps_previous_acta_and_patterns PASSED [ 47%]
+backend/tests/test_compressor.py::test_debate_and_critica_formats_intact PASSED [ 48%]
+backend/tests/test_compressor.py::test_reflexion_compress_sends_reflexion_prompt_and_stores_acta PASSED [ 49%]
+backend/tests/test_compressor.py::test_reflexion_compress_fails_open PASSED [ 50%]
+backend/tests/test_compressor.py::test_instrucciones_reflexion_no_infieren PASSED [ 50%]
+backend/tests/test_compressor.py::test_instrucciones_debate_no_cambian PASSED [ 51%]
+backend/tests/test_compressor.py::test_modelo_reflexion_es_sonnet_por_defecto PASSED [ 52%]
+backend/tests/test_compressor.py::test_modelo_debate_y_critica_es_haiku PASSED [ 53%]
+backend/tests/test_compressor.py::test_modelo_reflexion_configurable PASSED [ 54%]
+backend/tests/test_compressor.py::test_fail_open_sigue PASSED            [ 55%]
+backend/tests/test_compressor.py::test_compresion_registra_gasto PASSED  [ 56%]
+backend/tests/test_compressor.py::test_acta_vacia_registra_gasto PASSED  [ 57%]
+backend/tests/test_compressor.py::test_excepcion_no_registra_gasto PASSED [ 58%]
+backend/tests/test_compressor.py::test_fallo_al_registrar_no_rompe PASSED [ 58%]
+backend/tests/test_config.py::test_env_var_wins_over_dotenv PASSED       [ 59%]
+backend/tests/test_llm.py::test_stream_turn_yields_tokens_then_usage PASSED [ 60%]
+backend/tests/test_llm.py::test_stream_turn_cost_zero_for_unknown_model PASSED [ 61%]
+backend/tests/test_llm.py::test_opus_4_8_price PASSED                    [ 62%]
+backend/tests/test_llm.py::test_haiku_4_5_price PASSED                   [ 63%]
+backend/tests/test_llm.py::test_cache_multipliers PASSED                 [ 64%]
+backend/tests/test_orchestrator.py::test_run_turn_yields_sse_start_tokens_done PASSED [ 65%]
+backend/tests/test_orchestrator.py::test_run_turn_saves_human_message_first PASSED [ 66%]
+backend/tests/test_orchestrator.py::test_run_turn_empty_roster_yields_only_turn_complete PASSED [ 66%]
+backend/tests/test_orchestrator.py::test_parse_mention_exact_match PASSED [ 67%]
+backend/tests/test_orchestrator.py::test_parse_mention_accent_insensitive PASSED [ 68%]
+backend/tests/test_orchestrator.py::test_parse_mention_case_insensitive PASSED [ 69%]
+backend/tests/test_orchestrator.py::test_parse_mention_no_match_returns_none PASSED [ 70%]
+backend/tests/test_orchestrator.py::test_parse_mention_no_at_symbol PASSED [ 71%]
+backend/tests/test_orchestrator.py::test_run_turn_save_human_false_skips_human_insert PASSED [ 72%]
+backend/tests/test_orchestrator.py::test_run_turn_mention_filters_to_one_speaker PASSED [ 73%]
+backend/tests/test_orchestrator.py::test_reflexion_turn_yields_exactly_one_persona_reply_with_reflexion_andamio PASSED [ 74%]
+backend/tests/test_orchestrator.py::test_reflexion_mention_with_single_profile_still_one_reply PASSED [ 75%]
+backend/tests/test_orchestrator.py::test_reflexion_unknown_mention_still_one_reply PASSED [ 75%]
+backend/tests/test_orchestrator.py::test_reflexion_otra_ronda_one_reply_and_no_new_human_message PASSED [ 76%]
+backend/tests/test_orchestrator.py::test_reflexion_turn_with_two_active_profiles_errors_without_calling_llm PASSED [ 77%]
+backend/tests/test_profiles_api.py::test_create_profile PASSED           [ 78%]
+backend/tests/test_profiles_api.py::test_list_profiles PASSED            [ 79%]
+backend/tests/test_profiles_api.py::test_get_profile PASSED              [ 80%]
+backend/tests/test_profiles_api.py::test_get_profile_not_found PASSED    [ 81%]
+backend/tests/test_profiles_api.py::test_patch_profile PASSED            [ 82%]
+backend/tests/test_profiles_api.py::test_patch_profile_not_found PASSED  [ 83%]
+backend/tests/test_profiles_api.py::test_delete_profile PASSED           [ 83%]
+backend/tests/test_profiles_api.py::test_delete_profile_not_found PASSED [ 84%]
+backend/tests/test_queries.py::test_total_suma_mensajes_y_utilidad PASSED [ 85%]
+backend/tests/test_queries.py::test_insert_llm_usage_inserta_la_fila PASSED [ 86%]
+backend/tests/test_schema.py::test_init_sql_channel_mode_enum_includes_all_modes PASSED [ 87%]
+backend/tests/test_schema.py::test_init_sql_tiene_llm_usage PASSED       [ 88%]
+backend/tests/test_schema.py::test_migracion_002_coincide_con_init_sql PASSED [ 89%]
+backend/tests/test_stream.py::test_post_message_streams_sse PASSED       [ 90%]
+backend/tests/test_stream.py::test_post_message_404_unknown_channel PASSED [ 91%]
+backend/tests/test_stream.py::test_post_round_streams_sse PASSED         [ 91%]
+backend/tests/test_stream.py::test_post_round_404_unknown_channel PASSED [ 92%]
+backend/tests/test_stream.py::test_post_round_400_no_human_messages PASSED [ 93%]
+backend/tests/test_synthesizer.py::test_reflexion_synthesis_uses_patterns_template PASSED [ 94%]
+backend/tests/test_synthesizer.py::test_reflexion_synthesis_asks_for_plain_markdown_without_code_fence PASSED [ 95%]
+backend/tests/test_synthesizer.py::test_other_modes_keep_the_original_template[debate] PASSED [ 96%]
+backend/tests/test_synthesizer.py::test_other_modes_keep_the_original_template[critica] PASSED [ 97%]
+backend/tests/test_synthesizer.py::test_sintesis_registra_gasto_y_devuelve_total PASSED [ 98%]
+backend/tests/test_synthesizer.py::test_sintesis_cacheada_no_registra PASSED [ 99%]
+backend/tests/test_synthesizer.py::test_done_sin_total_si_falla_la_bd PASSED [100%]
+
+=============================== warnings summary ===============================
+backend/tests/test_stream.py::test_post_message_streams_sse
+backend/tests/test_stream.py::test_post_round_streams_sse
+  /data/agora/.venv/lib/python3.11/site-packages/anyio/_backends/_asyncio.py:605: DeprecationWarning: Passing 'msg' argument to Task.cancel() is deprecated since Python 3.11, and scheduled for removal in Python 3.14.
+    should_retry = scope._deliver_cancellation(origin) or should_retry
+
+backend/tests/test_stream.py::test_post_message_streams_sse
+backend/tests/test_stream.py::test_post_round_streams_sse
+  /data/agora/.venv/lib/python3.11/site-packages/anyio/_backends/_asyncio.py:605: DeprecationWarning: Passing 'msg' argument to Future.cancel() is deprecated since Python 3.11, and scheduled for removal in Python 3.14.
+    should_retry = scope._deliver_cancellation(origin) or should_retry
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================= 112 passed, 4 warnings in 1.34s ========================
+cd frontend && npx vitest run
+
+ RUN  v4.1.8 /data/agora-fase1/frontend
+
+
+ Test Files  8 passed (8)
+      Tests  30 passed (30)
+   Start at  22:48:28
+   Duration  4.31s (transform 323ms, setup 757ms, import 1.14s, tests 1.26s, environment 7.66s)
+
+```
