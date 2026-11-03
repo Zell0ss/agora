@@ -19,7 +19,7 @@ help:
 	@printf "  make status           Muestra si los procesos están corriendo\n"
 	@printf "  make build            Build de producción del frontend\n"
 	@printf "  make deploy           Build + instala nginx config (requiere sudo)\n"
-	@printf "  make install-services Instala y habilita los servicios systemd (sudo)\n"
+	@printf "  make install-services Instala y habilita agora-backend (sudo)\n"
 	@printf "  make test      Todos los tests (backend + frontend)\n"
 	@printf "  make test-be   Tests del backend\n"
 	@printf "  make test-fe   Tests del frontend\n"
@@ -111,17 +111,16 @@ deploy: build
 	@echo ""
 
 install-services:
-	@echo "Instalando servicios systemd..."
+	@echo "Instalando agora-backend (systemd)..."
 	sudo cp deploy/agora-backend.service /etc/systemd/system/agora-backend.service
-	sudo cp agora-frontend.service /etc/systemd/system/agora-frontend.service
 	sudo systemctl daemon-reload
-	sudo systemctl enable agora-backend agora-frontend
-	sudo systemctl start agora-backend agora-frontend
+	sudo systemctl enable agora-backend
+	sudo systemctl start agora-backend
 	@echo ""
-	@echo "✓ Servicios instalados y arrancados"
-	@echo "  Backend  → systemctl status agora-backend"
-	@echo "  Frontend → systemctl status agora-frontend"
-	@echo "  Logs     → journalctl -u agora-backend -u agora-frontend -f"
+	@echo "✓ agora-backend instalado y arrancado"
+	@echo "  Estado → systemctl status agora-backend"
+	@echo "  Logs   → journalctl -u agora-backend -f"
+	@echo "  (agora-frontend no se instala: en producción nginx sirve dist/)"
 	@echo ""
 
 # ── Tests ─────────────────────────────────────────────────────────────────────
