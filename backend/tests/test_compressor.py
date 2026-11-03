@@ -198,7 +198,7 @@ async def test_reflexion_compress_fails_open():
 
 
 # ── Pruebas normativas fase 1, H1 (docs/fase1/PLAN.md; modelo del compresor según
-#    H0-revision.md §2.1: Sonnet y Opus están en _MODELS_NO_TEMPERATURE) ──────────
+#    H0-revision.md §2.1, y H4/D23: solo Opus está en _MODELS_NO_TEMPERATURE) ─────
 from backend.services.compressor import _INSTRUCTIONS, _INSTRUCTIONS_REFLEXION
 
 # Copia literal de main (321b010), generada desde el código antes de tocar compressor.py.
@@ -248,7 +248,8 @@ async def test_modelo_reflexion_es_sonnet_por_defecto():
     await _compress_capturing("reflexion", create)
     kwargs = create.call_args.kwargs
     assert kwargs["model"] == "claude-sonnet-4-6"
-    assert "temperature" not in kwargs  # está en _MODELS_NO_TEMPERATURE
+    # H4 (D23) sustituye a H0-revision §2.1: Sonnet 4.6 acepta temperature (H3.0).
+    assert kwargs["temperature"] == 0.2
 
 
 @pytest.mark.asyncio
@@ -354,3 +355,10 @@ async def test_fallo_al_registrar_no_rompe():
     insert_usage = AsyncMock(side_effect=RuntimeError("BD caída"))
     ins = await _compress_h2("reflexion", _create_returning("ACTA"), insert_usage)  # no debe lanzar
     ins.assert_called_once_with(7, "ACTA", covers_up_to_msg_id=2)
+
+
+# ── Prueba normativa fase 1, H4 ─────────────────────────────────────────────
+def test_plantilla_reflexion_dice_josem():
+    from backend.services.compressor import _FORMAT_REFLEXION
+
+    assert "usuario" not in _FORMAT_REFLEXION.lower()

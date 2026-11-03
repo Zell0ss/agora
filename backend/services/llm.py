@@ -15,8 +15,9 @@ _COST_PER_TOKEN: dict[str, dict[str, float]] = {
     "claude-opus-4-8": {"in": 5e-6, "out": 25e-6},
 }
 
-# Claude 4.x models have deprecated the temperature parameter
-_MODELS_NO_TEMPERATURE = {"claude-sonnet-4-6", "claude-opus-4-8"}
+# Modelos que rechazan temperature con 400. D23: Sonnet 4.6 sí la acepta (fase 1, H3.0:
+# HTTP 200 con temperature=0.2), así que solo queda Opus 4.8.
+_MODELS_NO_TEMPERATURE = {"claude-opus-4-8"}
 
 
 def compute_cost(model: str, usage: Mapping[str, int]) -> Decimal:

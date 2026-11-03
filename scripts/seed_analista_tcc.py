@@ -1,12 +1,14 @@
-"""Da de alta el perfil semilla "Analista TCC" por la API (POST /profiles).
+"""Da de alta el perfil semilla "Analista TCC" por la API (POST /profiles), o actualiza su prompt.
 
-Uso: python scripts/seed_analista_tcc.py [--opus] [BASE_URL]
-  sin --opus: "Analista TCC" (Sonnet); BASE_URL por defecto http://127.0.0.1:8001 (producción)
-  con --opus: clon "Analista TCC (Opus)" para comparar en la fase 1, H3; mismo SYSTEM_PROMPT y
-              campos, solo cambian name y model. BASE_URL por defecto http://127.0.0.1:8011
-              (backend de desarrollo, tertulia_dev): a producción solo si Josem lo decide.
-Es idempotente: si ya existe un perfil con ese nombre, no crea otro.
-La temperatura se guarda en el perfil, pero llm.py no la envía a claude-sonnet-4-6 ni a claude-opus-4-8.
+Uso: python scripts/seed_analista_tcc.py [--opus | --update] [BASE_URL]
+  sin opción: "Analista TCC" (Sonnet); BASE_URL por defecto http://127.0.0.1:8001 (producción)
+  --opus:     clon "Analista TCC (Opus)" para comparar (fase 1, H3; D25); mismo SYSTEM_PROMPT y
+              campos, solo cambian name y model. BASE_URL por defecto http://127.0.0.1:8011.
+  --update:   en los dos perfiles (si existen) sustituye SOLO el bloque de estructura antiguo por el
+              flexible (D24) con PATCH /profiles/{id}. Si el bloque antiguo no aparece literal (perfil
+              editado a mano), no toca ese perfil y lo dice. BASE_URL por defecto http://127.0.0.1:8011.
+El alta es idempotente: si ya existe un perfil con ese nombre, no crea otro. --update también.
+La temperatura del perfil se envía a claude-sonnet-4-6 (D23); a claude-opus-4-8 no (da 400).
 """
 
 import json
@@ -22,12 +24,14 @@ Tono formal, claro, respetuoso y no juzgador. Valida brevemente la emoción o la
 
 Distorsiones de referencia: pensamiento todo-o-nada, falacia de control, etiquetado, afirmaciones de "debería", descalificación de lo positivo, sobregeneralización, catastrofismo, lectura de mente, personalización, razonamiento emocional, filtro mental.
 
-Estructura de respuesta:
-1. Validación breve de la emoción o situación.
-2. Identificación de la distorsión o distorsiones, nombradas con precisión.
-3. Una pregunta socrática concreta para examinar la evidencia o generar alternativas.
-4. Si procede, una reformulación más equilibrada, dejando espacio para que el usuario la ajuste.
-5. Si el acta muestra un patrón recurrente relacionado, señálalo e invita a reflexionar sobre él (frecuencia, contextos, efecto emocional) sin forzar conclusiones.
+Elementos de una respuesta (no todos en cada respuesta: elige los que pida el momento):
+- Validación breve de la emoción o la situación.
+- Identificación de la distorsión o distorsiones, nombradas con precisión.
+- Una pregunta socrática concreta para examinar la evidencia o generar alternativas.
+- Una reformulación más equilibrada, solo después de que Josem haya respondido a la pregunta que la prepara, y dejando espacio para que la ajuste.
+- Si el acta muestra un patrón recurrente relacionado, señálalo e invita a reflexionar sobre él (frecuencia, contextos, efecto emocional) sin forzar conclusiones.
+
+Escribe en prosa conversacional, sin titulillos.
 
 Ejemplo de tono: "Entiendo que esta situación genera frustración. La afirmación 'si no sale perfecto soy un fracaso' refleja pensamiento todo-o-nada. ¿Qué evidencia concreta contradice la idea de que el resultado debe ser perfecto para no considerarse un fracaso?"
 """
@@ -42,27 +46,72 @@ PROFILE = {
     "system_prompt": SYSTEM_PROMPT,
 }
 
+# D24: bloque de estructura fija que --update sustituye en perfiles ya dados de alta.
+OLD_BLOCK = """\
+Estructura de respuesta:
+1. Validación breve de la emoción o situación.
+2. Identificación de la distorsión o distorsiones, nombradas con precisión.
+3. Una pregunta socrática concreta para examinar la evidencia o generar alternativas.
+4. Si procede, una reformulación más equilibrada, dejando espacio para que el usuario la ajuste.
+5. Si el acta muestra un patrón recurrente relacionado, señálalo e invita a reflexionar sobre él (frecuencia, contextos, efecto emocional) sin forzar conclusiones."""
+
+NEW_BLOCK = """\
+Elementos de una respuesta (no todos en cada respuesta: elige los que pida el momento):
+- Validación breve de la emoción o la situación.
+- Identificación de la distorsión o distorsiones, nombradas con precisión.
+- Una pregunta socrática concreta para examinar la evidencia o generar alternativas.
+- Una reformulación más equilibrada, solo después de que Josem haya respondido a la pregunta que la prepara, y dejando espacio para que la ajuste.
+- Si el acta muestra un patrón recurrente relacionado, señálalo e invita a reflexionar sobre él (frecuencia, contextos, efecto emocional) sin forzar conclusiones.
+
+Escribe en prosa conversacional, sin titulillos."""
+
 NAME_OPUS = "Analista TCC (Opus)"
 PROFILE_OPUS = {**PROFILE, "name": NAME_OPUS, "model": "claude-opus-4-8"}
 
 
-def _request(url: str, data: dict | None = None):
+def _request(url: str, data: dict | None = None, method: str | None = None):
     req = urllib.request.Request(
         url,
         data=json.dumps(data).encode() if data is not None else None,
         headers={"Content-Type": "application/json"},
+        method=method,
     )
     with urllib.request.urlopen(req) as resp:
         return json.load(resp)
 
 
+def replace_block(prompt: str) -> str | None:
+    """Prompt con el bloque nuevo, o None si no hay que tocarlo (ya actualizado o editado a mano)."""
+    if NEW_BLOCK in prompt or OLD_BLOCK not in prompt:
+        return None
+    return prompt.replace(OLD_BLOCK, NEW_BLOCK)
+
+
+def update_profiles(base: str, request=_request) -> None:
+    for profile in request(f"{base}/profiles"):
+        if profile["name"] not in (NAME, NAME_OPUS):
+            continue
+        new_prompt = replace_block(profile["system_prompt"])
+        if new_prompt is None:
+            state = "ya actualizado" if NEW_BLOCK in profile["system_prompt"] else "editado a mano, sin el bloque antiguo literal"
+            print(f"'{profile['name']}' (id={profile['id']}): no se toca ({state}).")
+            continue
+        request(f"{base}/profiles/{profile['id']}", {"system_prompt": new_prompt}, method="PATCH")
+        print(f"'{profile['name']}' (id={profile['id']}): prompt actualizado en {base}.")
+
+
 def main() -> None:
     args = sys.argv[1:]
-    opus = "--opus" in args
-    args = [a for a in args if a != "--opus"]
-    name, profile = (NAME_OPUS, PROFILE_OPUS) if opus else (NAME, PROFILE)
-    default_base = "http://127.0.0.1:8011" if opus else "http://127.0.0.1:8001"
+    opus, update = "--opus" in args, "--update" in args
+    args = [a for a in args if a not in ("--opus", "--update")]
+    if opus and update:
+        sys.exit("Usa --opus o --update, no los dos.")
+    default_base = "http://127.0.0.1:8011" if (opus or update) else "http://127.0.0.1:8001"
     base = (args[0] if args else default_base).rstrip("/")
+    if update:
+        update_profiles(base)
+        return
+    name, profile = (NAME_OPUS, PROFILE_OPUS) if opus else (NAME, PROFILE)
     existing = [p for p in _request(f"{base}/profiles") if p["name"] == name]
     if existing:
         print(f"Ya existe '{name}' (id={existing[0]['id']}); no se crea otro.")

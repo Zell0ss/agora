@@ -115,7 +115,7 @@ cd frontend && API_TARGET=http://localhost:8011 npm run dev      # Vite en :5173
 
 ## Quirks conocidos de la API de Anthropic
 
-- **`temperature` deprecated en Claude 4.x** — `claude-sonnet-4-6` y `claude-opus-4-8` rechazan el parámetro `temperature` con error 400. Solo pasarlo en modelos más antiguos (p.ej. `claude-haiku-4-5-20251001`). Ver `_MODELS_NO_TEMPERATURE` en `backend/services/llm.py`.
+- **`temperature`:** `claude-opus-4-8` lo rechaza con error 400; `claude-sonnet-4-6` y `claude-haiku-4-5-20251001` lo aceptan (Sonnet comprobado en fase 1, H3.0; D23). Ver `_MODELS_NO_TEMPERATURE` en `backend/services/llm.py`.
 
 ## Referencia de diseño
 

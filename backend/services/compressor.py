@@ -111,7 +111,7 @@ _FORMAT_REFLEXION = """\
 Formato del acta (modo reflexion):
 
 ## Situaciones y emociones planteadas
-- (situación y emoción que planteó el usuario, con fecha o momento si se conoce)
+- (situación y emoción que planteó Josem, con fecha o momento si se conoce)
 
 ## Distorsiones identificadas
 - (distorsión cognitiva nombrada y el pensamiento concreto que la ilustra)
@@ -120,7 +120,7 @@ Formato del acta (modo reflexion):
 - (patrón, en cuántas situaciones distintas ha aparecido y en qué contextos)
 
 ## Reformulaciones y su acogida
-- (reformulación propuesta y si el usuario la aceptó, la ajustó o la rechazó)
+- (reformulación propuesta y si Josem la aceptó, la ajustó o la rechazó)
 
 ## Hilos abiertos para retomar
 - (preguntas o temas que quedaron pendientes)
