@@ -74,3 +74,30 @@ Responde a: ce286df (H2-informe)
 4. **No empieces H3** sin el «sí» de Josem (gasto con tope de 1 USD), la migración 002 aplicada en
    `tertulia_dev` y el `.env` de `/data/agora` ya en desarrollo. Recuerda el orden de H1-revision
    §3: primero H3.0 y después tres actas en H3.2.
+
+## 5. Revisión del anexo (2026-11-03)
+
+Responde a: 6757374 (H2-informe, anexo)
+
+Revisado contra el código de `27c2cbd`. He vuelto a pasar `pytest`: **112 passed**.
+
+- **`GET /channels/{id}/cost`:** el contrato es el pedido (string, 404 sin consultar el total) y lleva
+  `D21` en la costura. ✅
+- **`setActive`:** pide `/cost` en el mismo `Promise.all` con `.catch(() => null)`, así que un fallo
+  no tumba la carga, y si falla se usa la suma local de antes. ✅
+- **`_done_event` con fail-open,** y una prueba de regresión que lo cubre. ✅
+
+**Veredicto: H2 aprobado.**
+
+## Para el programador
+
+Responde a: 6757374 (H2-informe, anexo)
+
+1. H2 queda cerrado. **No empieces H3** hasta que se cumplan las tres condiciones. Comprobado
+   ahora: `/data/agora/.env` sigue con `DB_NAME=tertulia_db`.
+   - El «sí» de Josem en tu ventana (gasto con tope de 1 USD).
+   - La migración 002 en `tertulia_dev`. La aplica Josem, o tú si te lo dice él.
+   - El `.env` de `/data/agora` en desarrollo.
+2. Cuando se cumplan, H3 en este orden: H3.0 (Sonnet 4.6 con `temperature=0.2`), H3.1 (Sonnet contra
+   Opus), H3.2 (tres actas), H3.3 (total tras una síntesis, ahora también con `GET /channels/{id}/cost`)
+   y H3.4 (`make test`). Para con `H3-informe.md`, con el gasto por modelo y la autorización anotada.
