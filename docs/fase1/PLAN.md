@@ -274,3 +274,82 @@ Responde a: — (abre la fase; no hay mensaje tuyo previo).
 3. Las pruebas normativas se copian y se hacen pasar; no se cambian. Si alguna no encaja con el
    código, para y pregunta en «Decisiones que necesito».
 4. Nada de API, reinicios ni toques a `tertulia_db` en H0.
+
+---
+
+## H4 — Temperatura real, perfil flexible y clon en producción (D23, D24, D25)
+
+Añadido el 2026-11-03, después de H3. Decidido por Josem; ver `H3-revision.md`.
+
+1. **D23:** saca `claude-sonnet-4-6` de `_MODELS_NO_TEMPERATURE`, que queda en `{"claude-opus-4-8"}`,
+   con un comentario que cite D23 y H3.0. Corrige la sección «Quirks» del `CLAUDE.md`: Opus 4.8 da 400
+   con `temperature`; Sonnet 4.6 y Haiku 4.5 la aceptan. Actualiza también la docstring de
+   `seed_analista_tcc.py`, que dice que no se envía.
+2. **Plantillas del compresor de `reflexion`:** «el usuario» → «Josem» (en `_FORMAT_REFLEXION`, en
+   las dos líneas que lo dicen). El andamio ya lo llama Josem, y en H3.2 las tres actas decían
+   «Usuario».
+3. **D24, prompt del perfil:** en `SYSTEM_PROMPT` de `seed_analista_tcc.py`, sustituye el bloque
+   desde `Estructura de respuesta:` hasta el `5.` incluido (sin tocar el «Ejemplo de tono») por este
+   texto literal:
+
+   ```
+   Elementos de una respuesta (no todos en cada respuesta: elige los que pida el momento):
+   - Validación breve de la emoción o la situación.
+   - Identificación de la distorsión o distorsiones, nombradas con precisión.
+   - Una pregunta socrática concreta para examinar la evidencia o generar alternativas.
+   - Una reformulación más equilibrada, solo después de que Josem haya respondido a la pregunta que la prepara, y dejando espacio para que la ajuste.
+   - Si el acta muestra un patrón recurrente relacionado, señálalo e invita a reflexionar sobre él (frecuencia, contextos, efecto emocional) sin forzar conclusiones.
+
+   Escribe en prosa conversacional, sin titulillos.
+   ```
+4. **`seed_analista_tcc.py --update [BASE_URL]`:** para cada uno de los dos perfiles («Analista TCC»
+   y «Analista TCC (Opus)», si existen), lee su `system_prompt` actual por la API, sustituye **solo**
+   ese bloque y hace `PATCH /profiles/{id}` con `system_prompt`. Si el bloque antiguo no aparece
+   literal (Josem pudo editar el perfil en el editor), **no toca ese perfil** y lo dice. Es
+   idempotente: si ya tiene el bloque nuevo, no hace nada. Sin `BASE_URL`, apunta a :8011.
+5. **[API] opcional, dentro del tope de 1 USD de H3** (lo gastado hasta ahora: 0,082). Solo con el
+   «sí» de Josem en tu ventana: `--update` contra :8011 y un turno nuevo con la frase de H3.1 en dos
+   canales nuevos (Sonnet y Opus). Informa de las dos respuestas, con su coste, junto a las de H3.1.
+
+**Pruebas normativas H4** (la primera **sustituye** a la de H1-revision §2.1):
+
+```python
+# backend/tests/test_compressor.py
+async def test_modelo_reflexion_es_sonnet_por_defecto(): ...   # model == "claude-sonnet-4-6" y temperature == 0.2 (D23)
+async def test_modelo_reflexion_configurable(): ...            # se mantiene: opus → SIN temperature
+
+def test_plantilla_reflexion_dice_josem():
+    assert "usuario" not in _FORMAT_REFLEXION.lower()
+
+# backend/tests/test_llm.py
+async def test_stream_turn_envia_temperature_a_sonnet(): ...   # kwargs["temperature"] == 0.4 con claude-sonnet-4-6
+async def test_stream_turn_no_envia_temperature_a_opus(): ...  # "temperature" not in kwargs con claude-opus-4-8
+
+# backend/tests/test_seed_analista.py (importa el script)
+def test_prompt_flexible():
+    assert "no todos en cada respuesta" in SYSTEM_PROMPT
+    assert "solo después de que Josem haya respondido" in SYSTEM_PROMPT
+    assert "Estructura de respuesta:" not in SYSTEM_PROMPT
+    assert "Ejemplo de tono" in SYSTEM_PROMPT
+
+def test_clon_mismo_prompt():
+    assert PROFILE_OPUS["system_prompt"] == PROFILE["system_prompt"]
+
+def test_update_sustituye_solo_el_bloque(): ...      # prompt viejo + texto extra antes y después → solo cambia el bloque
+def test_update_no_toca_prompt_editado(): ...        # sin el bloque antiguo literal → devuelve None / no hace PATCH
+def test_update_idempotente(): ...                   # con el bloque nuevo → no hace PATCH
+```
+
+**Parada H4:** `H4-informe.md`.
+
+## Cierre de la fase (Josem, tras aprobar H4)
+
+En `/data/agora`, en este orden:
+1. Migración 002 en `tertulia_db`: `mariadb tertulia_db < backend/db/migrations/002_llm_usage.sql`
+   (antes, copia de seguridad: `mariadb-dump tertulia_db > ~/backups/agora-pre-fase1-$(date +%Y%m%d%H%M).sql`).
+2. `git merge --ff-only fase1-reflexion-ajustes`.
+3. `sudo systemctl restart agora-backend`, y `journalctl -u agora-backend -n 30` sin errores.
+4. `cd frontend && npm run build && sudo systemctl reload nginx`.
+5. Perfiles: `python scripts/seed_analista_tcc.py --update http://127.0.0.1:8001` y
+   `python scripts/seed_analista_tcc.py --opus http://127.0.0.1:8001`.
+6. `git worktree remove /data/agora-fase1`.
