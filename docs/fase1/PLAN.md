@@ -345,8 +345,8 @@ def test_update_idempotente(): ...                   # con el bloque nuevo → n
 ## Cierre de la fase (Josem, tras aprobar H4)
 
 En `/data/agora`, en este orden:
-1. Migración 002 en `tertulia_db`: `mariadb tertulia_db < backend/db/migrations/002_llm_usage.sql`
-   (antes, copia de seguridad: `mariadb-dump tertulia_db > ~/backups/agora-pre-fase1-$(date +%Y%m%d%H%M).sql`).
+1. Migración 002 en `tertulia_db`: `sudo mariadb tertulia_db < backend/db/migrations/002_llm_usage.sql`
+   (antes, copia de seguridad: `sudo mariadb-dump tertulia_db > ~/backups/agora-pre-fase1-$(date +%Y%m%d%H%M).sql`).
 2. `git merge --ff-only fase1-reflexion-ajustes`.
 3. `sudo systemctl restart agora-backend`, y `journalctl -u agora-backend -n 30` sin errores.
 4. `cd frontend && npm run build && sudo systemctl reload nginx`.
