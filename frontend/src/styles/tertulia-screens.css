@@ -111,6 +111,9 @@
 .t-msg-body { min-width: 0; flex: 0 1 auto; }
 .t-msg-head { display: flex; align-items: baseline; gap: 7px; margin-bottom: 3px; white-space: nowrap; flex-wrap: nowrap; }
 .t-rolechip { white-space: nowrap; }
+/* función en línea propia bajo nombre+hora: una función larga no ensancha la fila */
+.t-msg-head:has(+ .t-msg-role) { margin-bottom: 0; }
+.t-msg-role { white-space: normal; margin-bottom: 4px; line-height: 1.3; }
 .t-msg-name { font-size: 14.5px; font-weight: 700; letter-spacing: -.005em; color: var(--vc, var(--ink)); }
 .t-msg-text { font-size: 15.5px; line-height: 1.58; color: var(--ink); text-wrap: pretty; max-width: 60ch; }
 .t-mention { color: var(--vc, var(--voice-iris)); font-weight: 600; }
@@ -153,6 +156,9 @@
 .t-md-msg h2 { font-size: 1.05em; }
 .t-md-msg h3 { font-size: 1em; }
 .t-md-msg ul, .t-md-msg ol { margin: .4em 0 .65em 1.3em; padding: 0; }
+/* el preflight de Tailwind quita las marcas de lista; sin esto "4. texto" pierde el 4 */
+.t-md-msg ul { list-style: disc; }
+.t-md-msg ol { list-style: decimal; }
 .t-md-msg li { margin-bottom: .2em; }
 .t-md-msg code { font-family: var(--mono); font-size: .88em; background: color-mix(in oklab, var(--vc, var(--ink)) 10%, var(--surface)); padding: .1em .35em; border-radius: 3px; }
 .t-md-msg pre { background: color-mix(in oklab, var(--ink) 6%, var(--surface)); border-radius: 6px; padding: 10px 13px; overflow-x: auto; margin: .5em 0; }

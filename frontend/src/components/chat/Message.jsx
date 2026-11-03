@@ -54,11 +54,11 @@ export default function Message({ message }) {
       <div className="t-msg-body">
         <div className="t-msg-head">
           <span className="t-msg-name">{profile?.name ?? '…'}</span>
-          {profile?.funcion && (
-            <span className="t-rolechip">· {profile.funcion.toLowerCase()}</span>
-          )}
           {message.time && <span className="t-time">{message.time}</span>}
         </div>
+        {profile?.funcion && (
+          <div className="t-rolechip t-msg-role">{profile.funcion.toLowerCase()}</div>
+        )}
         <MarkdownContent text={message.content} streaming={message.streaming} />
       </div>
     </div>
