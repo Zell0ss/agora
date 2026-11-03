@@ -1,8 +1,12 @@
 """Da de alta el perfil semilla "Analista TCC" por la API (POST /profiles).
 
-Uso: python scripts/seed_analista_tcc.py [BASE_URL]   (por defecto http://127.0.0.1:8001)
+Uso: python scripts/seed_analista_tcc.py [--opus] [BASE_URL]
+  sin --opus: "Analista TCC" (Sonnet); BASE_URL por defecto http://127.0.0.1:8001 (producción)
+  con --opus: clon "Analista TCC (Opus)" para comparar en la fase 1, H3; mismo SYSTEM_PROMPT y
+              campos, solo cambian name y model. BASE_URL por defecto http://127.0.0.1:8011
+              (backend de desarrollo, tertulia_dev): a producción solo si Josem lo decide.
 Es idempotente: si ya existe un perfil con ese nombre, no crea otro.
-La temperatura se guarda en el perfil, pero llm.py no la envía a claude-sonnet-4-6.
+La temperatura se guarda en el perfil, pero llm.py no la envía a claude-sonnet-4-6 ni a claude-opus-4-8.
 """
 
 import json
@@ -38,6 +42,9 @@ PROFILE = {
     "system_prompt": SYSTEM_PROMPT,
 }
 
+NAME_OPUS = "Analista TCC (Opus)"
+PROFILE_OPUS = {**PROFILE, "name": NAME_OPUS, "model": "claude-opus-4-8"}
+
 
 def _request(url: str, data: dict | None = None):
     req = urllib.request.Request(
@@ -50,13 +57,18 @@ def _request(url: str, data: dict | None = None):
 
 
 def main() -> None:
-    base = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8001").rstrip("/")
-    existing = [p for p in _request(f"{base}/profiles") if p["name"] == NAME]
+    args = sys.argv[1:]
+    opus = "--opus" in args
+    args = [a for a in args if a != "--opus"]
+    name, profile = (NAME_OPUS, PROFILE_OPUS) if opus else (NAME, PROFILE)
+    default_base = "http://127.0.0.1:8011" if opus else "http://127.0.0.1:8001"
+    base = (args[0] if args else default_base).rstrip("/")
+    existing = [p for p in _request(f"{base}/profiles") if p["name"] == name]
     if existing:
-        print(f"Ya existe '{NAME}' (id={existing[0]['id']}); no se crea otro.")
+        print(f"Ya existe '{name}' (id={existing[0]['id']}); no se crea otro.")
         return
-    created = _request(f"{base}/profiles", PROFILE)
-    print(f"Creado '{NAME}' id={created['id']} en {base}")
+    created = _request(f"{base}/profiles", profile)
+    print(f"Creado '{name}' id={created['id']} en {base}")
 
 
 if __name__ == "__main__":

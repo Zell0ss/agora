@@ -195,3 +195,95 @@ async def test_reflexion_compress_fails_open():
     create.assert_called_once()
     assert "## Patrones recurrentes" in _sent_prompt(create)
     ins.assert_not_called()
+
+
+# ── Pruebas normativas fase 1, H1 (docs/fase1/PLAN.md; modelo del compresor según
+#    H0-revision.md §2.1: Sonnet y Opus están en _MODELS_NO_TEMPERATURE) ──────────
+from backend.services.compressor import _INSTRUCTIONS, _INSTRUCTIONS_REFLEXION
+
+# Copia literal de main (321b010), generada desde el código antes de tocar compressor.py.
+_INSTRUCTIONS_H0 = (
+    'Actualiza el siguiente acta de tertulia incorporando los mensajes nuevos.\n'
+    '\n'
+    'INSTRUCCIONES:\n'
+    '- Conserva TODAS las entradas del acta anterior salvo que los mensajes nuevos las modifiquen, las resuelvan o las vuelvan irrelevantes.\n'
+    '- Devuelve el acta completa actualizada (no un delta, no un resumen del chunk).\n'
+    '- Toda posición, concesión u observación debe llevar nombre de hablante.\n'
+    '- El acta no debe superar aproximadamente {max_tokens} tokens. Si hay que condensar, hazlo primero en "Temas cerrados" y "Datos y referencias clave". Nunca recortes "Posiciones por hablante" ni "Desacuerdos abiertos".\n'
+    '- Redacta el acta en español.\n'
+)
+
+
+def test_instrucciones_reflexion_no_infieren():
+    assert "No infieras historia previa" in _INSTRUCTIONS_REFLEXION
+    assert "en cuántas situaciones distintas" in _INSTRUCTIONS_REFLEXION
+
+
+def test_instrucciones_debate_no_cambian():
+    assert _INSTRUCTIONS == _INSTRUCTIONS_H0  # copia literal de main
+
+
+def _ok_create() -> AsyncMock:
+    return AsyncMock(
+        return_value=type("R", (), {"content": [type("C", (), {"text": "ACTA"})()]})()
+    )
+
+
+async def _compress_capturing(mode: str, create: AsyncMock) -> None:
+    from backend.services.compressor import maybe_compress
+
+    with (
+        patch("backend.services.compressor._client", _fake_client(create)),
+        patch("backend.services.compressor.get_latest_summary", AsyncMock(return_value=None)),
+        patch("backend.services.compressor.count_messages_after", AsyncMock(return_value=30)),
+        patch("backend.services.compressor.get_messages_chunk", AsyncMock(return_value=_CHUNK)),
+        patch("backend.services.compressor.insert_summary", AsyncMock(return_value=1)),
+    ):
+        await maybe_compress(1, mode=mode)
+
+
+@pytest.mark.asyncio
+async def test_modelo_reflexion_es_sonnet_por_defecto():
+    create = _ok_create()
+    await _compress_capturing("reflexion", create)
+    kwargs = create.call_args.kwargs
+    assert kwargs["model"] == "claude-sonnet-4-6"
+    assert "temperature" not in kwargs  # está en _MODELS_NO_TEMPERATURE
+
+
+@pytest.mark.asyncio
+async def test_modelo_debate_y_critica_es_haiku():
+    for mode in ("debate", "critica"):
+        create = _ok_create()
+        await _compress_capturing(mode, create)
+        kwargs = create.call_args.kwargs
+        assert kwargs["model"] == "claude-haiku-4-5-20251001", mode
+        assert kwargs["temperature"] == 0.2, mode
+
+
+@pytest.mark.asyncio
+async def test_modelo_reflexion_configurable():
+    from backend.config import settings
+
+    create = _ok_create()
+    with patch.object(settings, "compressor_model_reflexion", "claude-opus-4-8"):
+        await _compress_capturing("reflexion", create)
+    kwargs = create.call_args.kwargs
+    assert kwargs["model"] == "claude-opus-4-8"
+    assert "temperature" not in kwargs
+
+
+@pytest.mark.asyncio
+async def test_fail_open_sigue():
+    from backend.services.compressor import maybe_compress
+
+    create = AsyncMock(side_effect=RuntimeError("API caída"))
+    with (
+        patch("backend.services.compressor._client", _fake_client(create)),
+        patch("backend.services.compressor.get_latest_summary", AsyncMock(return_value=None)),
+        patch("backend.services.compressor.count_messages_after", AsyncMock(return_value=30)),
+        patch("backend.services.compressor.get_messages_chunk", AsyncMock(return_value=_CHUNK)),
+        patch("backend.services.compressor.insert_summary", AsyncMock()) as ins,
+    ):
+        await maybe_compress(1, mode="reflexion")  # no debe lanzar
+    ins.assert_not_called()

@@ -8,12 +8,12 @@ from backend.db.queries.messages import (
     insert_summary,
 )
 from backend.logger import logger
+from backend.services.llm import _MODELS_NO_TEMPERATURE
 
 COMPRESSION_THRESHOLD = 30
 COMPRESSION_CHUNK = 20
 ACTA_MAX_TOKENS = 800
 _ACTA_GEN_TOKENS = 1200  # headroom over ACTA_MAX_TOKENS for generation
-_HAIKU = "claude-haiku-4-5-20251001"
 
 _client = AsyncAnthropic(api_key=settings.anthropic_api_key)
 
@@ -53,8 +53,10 @@ INSTRUCCIONES:
 - Conserva TODAS las entradas del acta anterior salvo que los mensajes nuevos \
 las modifiquen, las resuelvan o las vuelvan irrelevantes.
 - Devuelve el acta completa actualizada (no un delta, no un resumen del chunk).
-- En "Patrones recurrentes" acumula la frecuencia aproximada y los contextos de \
-aparición; no elimines un patrón solo porque no salga en los mensajes nuevos.
+- Registra en "Patrones recurrentes" solo lo que aparezca de forma explícita en los \
+mensajes o en el acta anterior. No infieras historia previa. Indica para cada patrón \
+en cuántas situaciones distintas ha aparecido; no elimines un patrón solo porque no \
+salga en los mensajes nuevos.
 - Atribuye cada situación, distorsión o reformulación a quien la planteó.
 - El acta no debe superar aproximadamente {max_tokens} tokens. Si hay que condensar, \
 hazlo primero en "Situaciones y emociones planteadas" y "Hilos abiertos para retomar". \
@@ -114,7 +116,7 @@ Formato del acta (modo reflexion):
 - (distorsión cognitiva nombrada y el pensamiento concreto que la ilustra)
 
 ## Patrones recurrentes
-- (patrón, frecuencia aproximada y contextos en los que aparece)
+- (patrón, en cuántas situaciones distintas ha aparecido y en qué contextos)
 
 ## Reformulaciones y su acogida
 - (reformulación propuesta y si el usuario la aceptó, la ajustó o la rechazó)
@@ -159,6 +161,14 @@ def _build_user_message(
     )
 
 
+def _compressor_model(mode: str) -> str:
+    # D19: Sonnet en reflexion (un acta que inventa historia contamina las respuestas
+    # siguientes); Haiku en debate/critica. Ambos sobrescribibles por entorno.
+    if mode == "reflexion":
+        return settings.compressor_model_reflexion
+    return settings.compressor_model_default
+
+
 async def _update_acta(
     previous_acta: str | None,
     chunk: list[dict],
@@ -166,13 +176,16 @@ async def _update_acta(
 ) -> str:
     user_msg = _build_user_message(previous_acta, chunk, mode)
     system = _MODES.get(mode, _MODES["debate"])[2]
-    response = await _client.messages.create(
-        model=_HAIKU,
-        max_tokens=_ACTA_GEN_TOKENS,
-        temperature=0.2,
-        system=system,
-        messages=[{"role": "user", "content": user_msg}],
-    )
+    model = _compressor_model(mode)
+    kwargs: dict = {
+        "model": model,
+        "max_tokens": _ACTA_GEN_TOKENS,
+        "system": system,
+        "messages": [{"role": "user", "content": user_msg}],
+    }
+    if model not in _MODELS_NO_TEMPERATURE:
+        kwargs["temperature"] = 0.2
+    response = await _client.messages.create(**kwargs)
     return response.content[0].text
 
 
@@ -193,15 +206,17 @@ async def maybe_compress(channel_id: int, mode: str = "debate") -> None:
         new_acta = await _update_acta(previous_acta, chunk, mode)
     except Exception as exc:
         logger.error(
-            "compressor: fallo al actualizar acta channel_id={} — turno continúa sin comprimir: {}",
+            "compressor: fallo al actualizar acta channel_id={} model={} — turno continúa sin comprimir: {}",
             channel_id,
+            _compressor_model(mode),
             exc,
         )
         return
 
     if not new_acta or not new_acta.strip():
         logger.warning(
-            "compressor: acta vacía devuelta por Haiku channel_id={} — descartada",
+            "compressor: acta vacía devuelta por {} channel_id={} — descartada",
+            _compressor_model(mode),
             channel_id,
         )
         return
@@ -210,9 +225,10 @@ async def maybe_compress(channel_id: int, mode: str = "debate") -> None:
     await insert_summary(channel_id, new_acta, covers_up_to_msg_id=last_id)
 
     logger.info(
-        "compressor: acta actualizada channel_id={} covers_up_to={} "
+        "compressor: acta actualizada channel_id={} model={} covers_up_to={} "
         "acta_anterior_chars={} acta_nueva_chars={}",
         channel_id,
+        _compressor_model(mode),
         last_id,
         len(previous_acta) if previous_acta else 0,
         len(new_acta),
