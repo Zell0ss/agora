@@ -1,0 +1,22 @@
+[
+  {"id": 101, "role": "human", "profile_name": null, "content": "Otra vez me ha pasado. Mandé un correo al equipo con una propuesta y nadie ha contestado en todo el día. Ya sé lo que significa."},
+  {"id": 102, "role": "persona", "profile_name": "Analista TCC", "content": "Entiendo que un día entero sin respuesta te deje inquieto. Cuando dices que ya sabes lo que significa, ¿qué es exactamente lo que crees que significa?"},
+  {"id": 103, "role": "human", "profile_name": null, "content": "Que la propuesta les parece mala y no quieren decírmelo. Como siempre."},
+  {"id": 104, "role": "persona", "profile_name": "Analista TCC", "content": "Ahí aparece lectura de mente: das por hecho lo que piensan sin que te lo hayan dicho. ¿Qué otras explicaciones podría tener que nadie haya respondido todavía?"},
+  {"id": 105, "role": "human", "profile_name": null, "content": "Supongo que hoy había una reunión larga de todo el departamento. Pero aun así alguien podría haber puesto algo."},
+  {"id": 106, "role": "persona", "profile_name": "Analista TCC", "content": "Es una explicación concreta y verificable. Has mencionado inquietud: ¿notas algo en el cuerpo cuando piensas en ese correo?"},
+  {"id": 107, "role": "human", "profile_name": null, "content": "Sí, tensión en los hombros y la mandíbula apretada. Llevo así desde media mañana."},
+  {"id": 108, "role": "persona", "profile_name": "Analista TCC", "content": "Gracias por fijarte en eso. Si tuvieras que poner un número del 0 al 10 a lo convencido que estás de que la propuesta les parece mala, ¿cuál sería?"},
+  {"id": 109, "role": "human", "profile_name": null, "content": "Un 8. Aunque dicho en voz alta suena exagerado."},
+  {"id": 110, "role": "persona", "profile_name": "Analista TCC", "content": "Que te suene exagerado al decirlo es un dato interesante. ¿Ha habido alguna vez que tus propuestas fueran bien recibidas en ese equipo?"},
+  {"id": 111, "role": "human", "profile_name": null, "content": "Creo que no."},
+  {"id": 112, "role": "persona", "profile_name": "Analista TCC", "content": "Me quedo en ese 'creo que no'. ¿Es que no ha ocurrido nunca, o que ahora mismo no te viene ningún ejemplo a la cabeza?"},
+  {"id": 113, "role": "human", "profile_name": null, "content": "Bueno, la del calendario de vacaciones la aprobaron sin cambios. Se me había olvidado."},
+  {"id": 114, "role": "persona", "profile_name": "Analista TCC", "content": "Eso encaja con un filtro mental: lo que confirma la idea negativa queda a mano y lo que la contradice se olvida. ¿Cómo te sienta recordar lo del calendario?"},
+  {"id": 115, "role": "human", "profile_name": null, "content": "Algo mejor. Además mi compañera Laura siempre está a la defensiva con cualquier cosa que propongo, así que tampoco esperaba mucho de ella."},
+  {"id": 116, "role": "persona", "profile_name": "Analista TCC", "content": "'Siempre está a la defensiva' es una etiqueta sobre otra persona, y solo oigo tu versión. ¿Recuerdas alguna ocasión concreta en la que Laura reaccionara de otra manera?"},
+  {"id": 117, "role": "human", "profile_name": null, "content": "La semana pasada me ayudó con un informe. Vale, no siempre."},
+  {"id": 118, "role": "persona", "profile_name": "Analista TCC", "content": "Una reformulación posible: 'Nadie ha contestado aún, probablemente por la reunión; no sé qué opinan de la propuesta y alguna mía ya fue aprobada'. ¿Cómo la ajustarías?"},
+  {"id": 119, "role": "human", "profile_name": null, "content": "Le quitaría el 'probablemente'; no sé si fue la reunión. Lo demás me vale. Por cierto, escribir esto me ayuda a ver las cosas más ordenadas."},
+  {"id": 120, "role": "persona", "profile_name": "Analista TCC", "content": "Ajustada así queda más honesta. Y es útil saber que escribir te ordena. Lo dejamos aquí por hoy: cuida esos hombros."}
+]
