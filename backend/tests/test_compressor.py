@@ -287,3 +287,70 @@ async def test_fail_open_sigue():
     ):
         await maybe_compress(1, mode="reflexion")  # no debe lanzar
     ins.assert_not_called()
+
+
+# ── Pruebas normativas fase 1, H2 (docs/fase1/PLAN.md; D21) ─────────────────
+from decimal import Decimal
+
+_USAGE = {"input_tokens": 1000, "output_tokens": 200,
+          "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0}
+
+
+def _create_returning(text: str) -> AsyncMock:
+    usage = type("U", (), dict(_USAGE))()
+    resp = type("R", (), {"content": [type("C", (), {"text": text})()], "usage": usage})()
+    return AsyncMock(return_value=resp)
+
+
+async def _compress_h2(mode: str, create: AsyncMock, insert_usage: AsyncMock):
+    from backend.services.compressor import maybe_compress
+
+    with (
+        patch("backend.services.compressor._client", _fake_client(create)),
+        patch("backend.services.compressor.get_latest_summary", AsyncMock(return_value=None)),
+        patch("backend.services.compressor.count_messages_after", AsyncMock(return_value=30)),
+        patch("backend.services.compressor.get_messages_chunk", AsyncMock(return_value=_CHUNK)),
+        patch("backend.services.compressor.insert_summary", AsyncMock(return_value=1)) as ins,
+        patch("backend.services.compressor.insert_llm_usage", insert_usage),
+    ):
+        await maybe_compress(7, mode=mode)
+    return ins
+
+
+@pytest.mark.asyncio
+async def test_compresion_registra_gasto():
+    from backend.services.llm import compute_cost
+
+    for mode, model in (("reflexion", "claude-sonnet-4-6"), ("debate", "claude-haiku-4-5-20251001")):
+        insert_usage = AsyncMock()
+        await _compress_h2(mode, _create_returning("ACTA"), insert_usage)
+        insert_usage.assert_called_once()
+        kw = insert_usage.call_args.kwargs
+        assert kw["channel_id"] == 7
+        assert kw["kind"] == "compresion"
+        assert kw["model"] == model
+        assert kw["cost_usd"] == compute_cost(model, _USAGE)
+        assert kw["cost_usd"] > Decimal("0")
+
+
+@pytest.mark.asyncio
+async def test_acta_vacia_registra_gasto():
+    insert_usage = AsyncMock()
+    ins = await _compress_h2("reflexion", _create_returning(""), insert_usage)
+    ins.assert_not_called()
+    insert_usage.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_excepcion_no_registra_gasto():
+    insert_usage = AsyncMock()
+    ins = await _compress_h2("reflexion", AsyncMock(side_effect=RuntimeError("API caída")), insert_usage)
+    ins.assert_not_called()
+    insert_usage.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_fallo_al_registrar_no_rompe():
+    insert_usage = AsyncMock(side_effect=RuntimeError("BD caída"))
+    ins = await _compress_h2("reflexion", _create_returning("ACTA"), insert_usage)  # no debe lanzar
+    ins.assert_called_once_with(7, "ACTA", covers_up_to_msg_id=2)

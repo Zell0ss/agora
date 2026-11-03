@@ -8,8 +8,14 @@ from backend.db.queries.channels import (
     get_synthesis_cache,
     save_synthesis,
 )
-from backend.db.queries.messages import get_full_transcript, get_last_message_id
+from backend.db.queries.messages import (
+    get_full_transcript,
+    get_last_message_id,
+    get_total_cost_usd,
+    insert_llm_usage,
+)
 from backend.db.queries.profiles import get_moderador_profile
+from backend.logger import logger
 from backend.services.llm import stream_turn
 
 _SYNTHESIS_PROMPT = """\
@@ -104,6 +110,12 @@ tags: [reflexion]
 _TEMPLATES = {"reflexion": _SYNTHESIS_PROMPT_REFLEXION}
 
 
+async def _done_event(channel_id: int) -> str:
+    # D21: el done lleva siempre el total del canal (string, como TURN_COMPLETE), también en caché.
+    total = await get_total_cost_usd(channel_id)
+    return f"data: {json.dumps({'type': 'done', 'total_cost_usd': str(total)})}\n\n"
+
+
 async def run_synthesis(channel_id: int) -> AsyncGenerator[str, None]:
     channel = await get_channel(channel_id)
     if not channel:
@@ -127,7 +139,7 @@ async def run_synthesis(channel_id: int) -> AsyncGenerator[str, None]:
     if cached and cached["up_to_msg_id"] == last_msg_id:
         yield f"data: {json.dumps({'type': 'start'})}\n\n"
         yield f"data: {json.dumps({'type': 'token', 'token': cached['content']}, ensure_ascii=False)}\n\n"
-        yield f"data: {json.dumps({'type': 'done'})}\n\n"
+        yield await _done_event(channel_id)
         return
 
     roster = await get_active_roster(channel_id)
@@ -159,6 +171,7 @@ async def run_synthesis(channel_id: int) -> AsyncGenerator[str, None]:
     yield f"data: {json.dumps({'type': 'start'})}\n\n"
 
     accumulated = []
+    usage: dict | None = None
     try:
         async for chunk in stream_turn(
             system=moderador["system_prompt"],
@@ -169,6 +182,8 @@ async def run_synthesis(channel_id: int) -> AsyncGenerator[str, None]:
             if isinstance(chunk, str):
                 accumulated.append(chunk)
                 yield f"data: {json.dumps({'type': 'token', 'token': chunk}, ensure_ascii=False)}\n\n"
+            else:
+                usage = chunk
     except Exception as exc:
         yield f"data: {json.dumps({'type': 'error', 'message': str(exc)})}\n\n"
         return
@@ -176,4 +191,20 @@ async def run_synthesis(channel_id: int) -> AsyncGenerator[str, None]:
     if accumulated and last_msg_id is not None:
         await save_synthesis(channel_id, "".join(accumulated), last_msg_id)
 
-    yield f"data: {json.dumps({'type': 'done'})}\n\n"
+    if usage is not None:
+        # D21: la síntesis suma al total del canal. Fail-open: no se pierde la síntesis.
+        try:
+            await insert_llm_usage(
+                channel_id=channel_id,
+                kind="sintesis",
+                model=moderador["model"],
+                tokens_in=usage["tokens_in"],
+                tokens_out=usage["tokens_out"],
+                cost_usd=usage["cost_usd"],
+            )
+        except Exception as exc:
+            logger.error(
+                "synthesizer: no se pudo registrar el gasto channel_id={}: {}", channel_id, exc
+            )
+
+    yield await _done_event(channel_id)

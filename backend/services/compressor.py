@@ -5,10 +5,11 @@ from backend.db.queries.messages import (
     count_messages_after,
     get_latest_summary,
     get_messages_chunk,
+    insert_llm_usage,
     insert_summary,
 )
 from backend.logger import logger
-from backend.services.llm import _MODELS_NO_TEMPERATURE
+from backend.services.llm import _MODELS_NO_TEMPERATURE, compute_cost, usage_dict
 
 COMPRESSION_THRESHOLD = 30
 COMPRESSION_CHUNK = 20
@@ -173,7 +174,9 @@ async def _update_acta(
     previous_acta: str | None,
     chunk: list[dict],
     mode: str,
+    channel_id: int | None = None,
 ) -> str:
+    """Devuelve el texto del acta. Con channel_id, registra antes el gasto de la llamada (D21)."""
     user_msg = _build_user_message(previous_acta, chunk, mode)
     system = _MODES.get(mode, _MODES["debate"])[2]
     model = _compressor_model(mode)
@@ -186,7 +189,34 @@ async def _update_acta(
     if model not in _MODELS_NO_TEMPERATURE:
         kwargs["temperature"] = 0.2
     response = await _client.messages.create(**kwargs)
+    # Se registra antes de mirar el texto: un acta vacía también se ha pagado.
+    if channel_id is not None:
+        await _record_usage(channel_id, model, response)
     return response.content[0].text
+
+
+async def _record_usage(channel_id: int, model: str, response) -> None:
+    # D21: el gasto del compresor suma al total del canal. Fail-open: un fallo al
+    # registrarlo no puede romper el turno.
+    try:
+        usage = usage_dict(response.usage)
+        await insert_llm_usage(
+            channel_id=channel_id,
+            kind="compresion",
+            model=model,
+            tokens_in=usage["input_tokens"]
+            + usage["cache_creation_input_tokens"]
+            + usage["cache_read_input_tokens"],
+            tokens_out=usage["output_tokens"],
+            cost_usd=compute_cost(model, usage),
+        )
+    except Exception as exc:
+        logger.error(
+            "compressor: no se pudo registrar el gasto channel_id={} model={}: {}",
+            channel_id,
+            model,
+            exc,
+        )
 
 
 async def maybe_compress(channel_id: int, mode: str = "debate") -> None:
@@ -202,21 +232,23 @@ async def maybe_compress(channel_id: int, mode: str = "debate") -> None:
 
     previous_acta: str | None = summary["content"] if summary else None
 
+    model = _compressor_model(mode)
     try:
-        new_acta = await _update_acta(previous_acta, chunk, mode)
+        new_acta = await _update_acta(previous_acta, chunk, mode, channel_id=channel_id)
     except Exception as exc:
         logger.error(
             "compressor: fallo al actualizar acta channel_id={} model={} — turno continúa sin comprimir: {}",
             channel_id,
-            _compressor_model(mode),
+            model,
             exc,
         )
         return
 
+
     if not new_acta or not new_acta.strip():
         logger.warning(
             "compressor: acta vacía devuelta por {} channel_id={} — descartada",
-            _compressor_model(mode),
+            model,
             channel_id,
         )
         return
@@ -228,7 +260,7 @@ async def maybe_compress(channel_id: int, mode: str = "debate") -> None:
         "compressor: acta actualizada channel_id={} model={} covers_up_to={} "
         "acta_anterior_chars={} acta_nueva_chars={}",
         channel_id,
-        _compressor_model(mode),
+        model,
         last_id,
         len(previous_acta) if previous_acta else 0,
         len(new_acta),

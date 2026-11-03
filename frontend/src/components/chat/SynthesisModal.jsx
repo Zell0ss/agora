@@ -3,7 +3,8 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import Icon, { Ico } from '../ui/Icon'
 import { useChannelStore } from '../../store/useChannelStore'
-import { parseSSEChunk } from '../../services/sse'
+import { dispatchSynthesisEvent, parseSSEChunk } from '../../services/sse'
+import { useThreadStore } from '../../store/useThreadStore'
 
 export default function SynthesisModal({ onClose }) {
   const { channels, activeChannelId } = useChannelStore()
@@ -27,18 +28,18 @@ export default function SynthesisModal({ onClose }) {
         const decoder = new TextDecoder()
         let leftover = ''
 
-        const onEvent = (evt) => {
-          if (cancelled) return
-          if (evt.type === 'start') {
-            setStatus('streaming')
-          } else if (evt.type === 'token') {
-            setMarkdown((s) => s + evt.token)
-          } else if (evt.type === 'done') {
-            setStatus('done')
-          } else if (evt.type === 'error') {
-            setErrorMsg(evt.message || 'Error desconocido')
+        const handlers = {
+          onStart: () => setStatus('streaming'),
+          onToken: (token) => setMarkdown((s) => s + token),
+          onDone: () => setStatus('done'),
+          onComplete: (total) => useThreadStore.getState().setCost(total),
+          onError: (message) => {
+            setErrorMsg(message || 'Error desconocido')
             setStatus('error')
-          }
+          },
+        }
+        const onEvent = (evt) => {
+          if (!cancelled) dispatchSynthesisEvent(evt, handlers)
         }
 
         while (true) {

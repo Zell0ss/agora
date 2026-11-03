@@ -1,4 +1,5 @@
 import json
+from decimal import Decimal
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -39,6 +40,9 @@ async def _synthesize(mode: str) -> tuple[str, list[dict]]:
         patch(base + "get_active_roster", AsyncMock(return_value=ROSTER)),
         patch(base + "save_synthesis", AsyncMock()),
         patch(base + "stream_turn", fake_stream),
+        # H2 (D21): la síntesis registra su gasto y devuelve el total; aquí no interesa.
+        patch(base + "insert_llm_usage", AsyncMock()),
+        patch(base + "get_total_cost_usd", AsyncMock(return_value=Decimal("0"))),
     ):
         chunks = [c async for c in run_synthesis(2)]
     events = [json.loads(c.removeprefix("data: ")) for c in chunks]
@@ -71,3 +75,54 @@ async def test_other_modes_keep_the_original_template(mode):
     assert "## El gestalt" in prompt
     for section in REFLEXION_SECTIONS:
         assert section not in prompt
+
+
+# ── Pruebas normativas fase 1, H2 (docs/fase1/PLAN.md; D21) ─────────────────
+_SYNTH_USAGE = {"tokens_in": 5000, "tokens_out": 800, "cost_usd": Decimal("0.027"),
+                "cache_write": 0, "cache_read": 0}
+
+
+async def _synthesize_h2(cached: dict | None):
+    from backend.services.synthesizer import run_synthesis
+
+    async def fake_stream(system, messages, model, temperature):
+        yield "síntesis"
+        yield dict(_SYNTH_USAGE)
+
+    insert_usage = AsyncMock()
+    base = "backend.services.synthesizer."
+    with (
+        patch(base + "get_channel", AsyncMock(return_value=CHANNEL)),
+        patch(base + "get_moderador_profile", AsyncMock(return_value=MODERADOR)),
+        patch(base + "get_full_transcript", AsyncMock(return_value=ROWS)),
+        patch(base + "get_last_message_id", AsyncMock(return_value=2)),
+        patch(base + "get_synthesis_cache", AsyncMock(return_value=cached)),
+        patch(base + "get_active_roster", AsyncMock(return_value=ROSTER)),
+        patch(base + "save_synthesis", AsyncMock()),
+        patch(base + "stream_turn", fake_stream),
+        patch(base + "insert_llm_usage", insert_usage),
+        patch(base + "get_total_cost_usd", AsyncMock(return_value=Decimal("0.127"))),
+    ):
+        chunks = [c async for c in run_synthesis(2)]
+    events = [json.loads(c.removeprefix("data: ")) for c in chunks]
+    return events, insert_usage
+
+
+@pytest.mark.asyncio
+async def test_sintesis_registra_gasto_y_devuelve_total():
+    events, insert_usage = await _synthesize_h2(cached=None)
+    insert_usage.assert_called_once()
+    kw = insert_usage.call_args.kwargs
+    assert kw["channel_id"] == 2
+    assert kw["kind"] == "sintesis"
+    assert kw["model"] == MODERADOR["model"]
+    assert kw["tokens_in"] == 5000 and kw["tokens_out"] == 800
+    assert kw["cost_usd"] == Decimal("0.027")
+    assert events[-1] == {"type": "done", "total_cost_usd": "0.127"}
+
+
+@pytest.mark.asyncio
+async def test_sintesis_cacheada_no_registra():
+    events, insert_usage = await _synthesize_h2(cached={"up_to_msg_id": 2, "content": "previa"})
+    insert_usage.assert_not_called()
+    assert events[-1] == {"type": "done", "total_cost_usd": "0.127"}

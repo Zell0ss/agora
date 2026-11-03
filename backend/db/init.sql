@@ -72,6 +72,20 @@ CREATE TABLE IF NOT EXISTS channel_syntheses (
   FOREIGN KEY (channel_id) REFERENCES channels(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Gasto de compresión y síntesis; suma al total del canal (D21)
+CREATE TABLE IF NOT EXISTS llm_usage (
+  id          BIGINT AUTO_INCREMENT PRIMARY KEY,
+  channel_id  INT NOT NULL,
+  kind        ENUM('compresion','sintesis') NOT NULL,
+  model       VARCHAR(64) NOT NULL,
+  tokens_in   INT NULL,
+  tokens_out  INT NULL,
+  cost_usd    DECIMAL(10,6) NOT NULL,
+  created_at  TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  KEY idx_channel (channel_id),
+  FOREIGN KEY (channel_id) REFERENCES channels(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- Seed: 1 profile (Sócrates) + 1 test channel
 INSERT IGNORE INTO profiles (id, name, tipo, model, temperature, color, funcion, system_prompt)
 VALUES (

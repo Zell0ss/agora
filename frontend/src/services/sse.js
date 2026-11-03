@@ -79,3 +79,23 @@ export async function streamRound(channelId, handlers) {
     onError(err.message)
   }
 }
+
+// Eventos del stream de síntesis. El 'done' trae el total del canal (D21) y se entrega
+// por onComplete, el mismo camino que TURN_COMPLETE en los turnos.
+export function dispatchSynthesisEvent(evt, { onStart, onToken, onDone, onComplete, onError }) {
+  switch (evt.type) {
+    case 'start':
+      onStart()
+      break
+    case 'token':
+      onToken(evt.token)
+      break
+    case 'done':
+      if (evt.total_cost_usd != null) onComplete(evt.total_cost_usd)
+      onDone()
+      break
+    case 'error':
+      onError(evt.message)
+      break
+  }
+}

@@ -61,13 +61,38 @@ async def get_latest_summary(channel_id: int) -> dict | None:
 
 
 async def get_total_cost_usd(channel_id: int) -> Decimal:
+    # D21: el total del canal incluye la fontanería (compresión y síntesis), no solo los turnos.
     async with get_db() as cur:
         await cur.execute(
             "SELECT COALESCE(SUM(cost_usd), 0) AS total FROM messages WHERE channel_id = %s",
             (channel_id,),
         )
-        row = await cur.fetchone()
-        return Decimal(str(row["total"]))
+        messages_total = Decimal(str((await cur.fetchone())["total"]))
+        await cur.execute(
+            "SELECT COALESCE(SUM(cost_usd), 0) AS total FROM llm_usage WHERE channel_id = %s",
+            (channel_id,),
+        )
+        usage_total = Decimal(str((await cur.fetchone())["total"]))
+        return messages_total + usage_total
+
+
+async def insert_llm_usage(
+    channel_id: int,
+    kind: str,
+    model: str,
+    tokens_in: int | None,
+    tokens_out: int | None,
+    cost_usd: Decimal,
+) -> None:
+    """Registra el gasto de una llamada de utilidad (kind: 'compresion' | 'sintesis'; D21)."""
+    async with get_db() as cur:
+        await cur.execute(
+            """
+            INSERT INTO llm_usage (channel_id, kind, model, tokens_in, tokens_out, cost_usd)
+            VALUES (%s, %s, %s, %s, %s, %s)
+            """,
+            (channel_id, kind, model, tokens_in, tokens_out, cost_usd),
+        )
 
 
 async def count_messages_after(channel_id: int, after_msg_id: int | None) -> int:
